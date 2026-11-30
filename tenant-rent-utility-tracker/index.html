@@ -1,0 +1,2337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TenantPulse - Tenant, Rent & Utility Monitoring System</title>
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col antialiased">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+  <!-- TOP HEADER / NAVBAR -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      
+      <!-- Brand & Property Info -->
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shadow-brand-500/20">
+          <i data-lucide="building-2" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-lg text-slate-900 tracking-tight">TenantPulse</span>
+            <span id="role-indicator-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-purple-100 text-purple-700 border border-purple-200">
+              👑 Owner View
+            </span>
+          </div>
+          <p id="header-property-name" class="text-xs text-slate-500 font-medium">Silver Oak Residency</p>
+        </div>
+      </div>
+
+      <!-- Action Buttons & Authentication Switcher -->
+      <div class="flex items-center space-x-2 sm:space-x-3">
+                <!-- Open on Mobile Button -->
+        <button onclick="openMobileAccessModal()" title="View on Mobile Phone / Scan QR" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition">
+          <i data-lucide="smartphone" class="w-4 h-4 text-emerald-600"></i>
+          <span class="hidden sm:inline">Open on Mobile</span>
+        </button>
+
+        <!-- Login / Switch Portal Button -->
+        <button onclick="openModal('modal-auth')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 transition">
+          <i data-lucide="log-in" class="w-4 h-4 text-brand-600"></i>
+          <span id="role-switch-btn-text">Switch User / Login</span>
+        </button>
+
+        <!-- Logout Button -->
+        <button onclick="handleLogout()" title="Sign Out to Login Screen" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition text-xs font-medium flex items-center gap-1">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Sign Out</span>
+        </button>
+
+        <!-- Owner Quick Actions (Hidden in Tenant Mode) -->
+        <div id="owner-header-actions" class="flex items-center space-x-2">
+          <button onclick="openModal('modal-tenant')" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+            <i data-lucide="user-plus" class="w-4 h-4 text-brand-600"></i>
+            <span>New Tenant</span>
+          </button>
+          <button onclick="openModal('modal-electricity')" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition">
+            <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
+            <span>Log Meter</span>
+          </button>
+          <button onclick="openModal('modal-rent')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg text-white bg-brand-600 hover:bg-brand-700 shadow-sm shadow-brand-500/30 transition">
+            <i data-lucide="receipt" class="w-4 h-4"></i>
+            <span>Create Bill</span>
+          </button>
+          <button onclick="openModal('modal-settings')" title="Settings & Backup" class="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition">
+            <i data-lucide="settings" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs: OWNER MODE -->
+    <div id="nav-owner-tabs" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 flex overflow-x-auto space-x-8 text-sm font-medium scrollbar-none">
+      <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="nav-tab py-3 border-b-2 border-brand-600 text-brand-600 flex items-center gap-2 whitespace-nowrap transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        Dashboard
+      </button>
+      <button onclick="switchTab('tenants')" id="tab-btn-tenants" class="nav-tab py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap transition">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        Tenants Directory
+        <span id="tab-tenant-count" class="ml-1 text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">0</span>
+      </button>
+      <button onclick="switchTab('electricity')" id="tab-btn-electricity" class="nav-tab py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap transition">
+        <i data-lucide="zap" class="w-4 h-4"></i>
+        Electricity Monitor
+        <span id="tab-electricity-badge" class="ml-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold">Units</span>
+      </button>
+      <button onclick="switchTab('rent')" id="tab-btn-rent" class="nav-tab py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap transition">
+        <i data-lucide="wallet" class="w-4 h-4"></i>
+        Rent & Bills Ledger
+        <span id="tab-proofs-pending-count" class="hidden ml-1 text-xs px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold animate-pulse">0 Proofs</span>
+      </button>
+      <button onclick="switchTab('calculator')" id="tab-btn-calculator" class="nav-tab py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap transition">
+        <i data-lucide="calculator" class="w-4 h-4"></i>
+        Quick Meter Calculator
+      </button>
+    </div>
+
+    <!-- Navigation Tabs: TENANT MODE -->
+    <div id="nav-tenant-tabs" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 hidden flex overflow-x-auto space-x-8 text-sm font-medium scrollbar-none">
+      <button onclick="switchTab('tenant-portal')" id="tab-btn-tenant-portal" class="nav-tab py-3 border-b-2 border-brand-600 text-brand-600 flex items-center gap-2 whitespace-nowrap transition">
+        <i data-lucide="user-check" class="w-4 h-4"></i>
+        My Tenant Portal
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT CONTAINER -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
+
+    <!-- OWNER TAB 1: DASHBOARD OVERVIEW -->
+    <section id="tab-dashboard" class="tab-content space-y-6 animate-fade-in">
+      
+      <!-- Automation Banner: Auto-Billing Available for Current Month -->
+      <div id="auto-billing-banner" class="hidden bg-gradient-to-r from-emerald-900 to-teal-800 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-emerald-700 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+            <i data-lucide="sparkles" class="w-6 h-6 text-emerald-300"></i>
+          </div>
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded-full bg-emerald-500/40 text-[10px] font-bold tracking-wider uppercase">Automation Ready</span>
+            <h3 class="font-bold text-sm sm:text-base text-white mt-0.5">Automated Monthly Rent Generation Available</h3>
+            <p class="text-xs text-emerald-200" id="auto-billing-text">Active tenants are ready for this month's rent invoices.</p>
+          </div>
+        </div>
+        <button onclick="autoGenerateMonthlyBills()" class="px-4 py-2 text-xs font-bold bg-white text-emerald-950 hover:bg-emerald-50 rounded-xl shadow-sm transition shrink-0 flex items-center gap-1.5">
+          <i data-lucide="zap" class="w-4 h-4 text-emerald-600"></i>
+          <span>Auto-Generate All Bills</span>
+        </button>
+      </div>
+
+      <!-- Top Alert: Pending Tenant Payment Proofs to Verify -->
+      <div id="proof-verification-alert" class="hidden bg-gradient-to-r from-indigo-900 to-indigo-800 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-indigo-700 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+            <i data-lucide="image-check" class="w-6 h-6 text-indigo-300"></i>
+          </div>
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded-full bg-indigo-500/40 text-[10px] font-bold tracking-wider uppercase">Action Needed</span>
+            <h3 class="font-bold text-sm sm:text-base text-white mt-0.5">Payment Screenshots Awaiting Verification</h3>
+            <p class="text-xs text-indigo-200" id="proof-alert-text">Tenants have uploaded UPI / bank receipt screenshots that need owner approval.</p>
+          </div>
+        </div>
+        <button onclick="filterToPendingProofs()" class="px-4 py-2 text-xs font-bold bg-white text-indigo-900 hover:bg-indigo-50 rounded-xl shadow-sm transition shrink-0 flex items-center gap-1.5">
+          <span>Review Payment Proofs</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Monthly Revenue Card -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">Rent Collected (This Month)</p>
+            <p class="text-2xl font-black text-slate-900 mt-1"><span class="currency-symbol">₹</span><span id="kpi-collected-amount">0</span></p>
+            <span id="kpi-collected-sub" class="text-[11px] text-emerald-600 font-semibold flex items-center gap-1 mt-1">
+              <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> 0 Invoices Paid
+            </span>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="trending-up" class="w-6 h-6"></i>
+          </div>
+        </div>
+
+        <!-- Pending Rent Card -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">Pending / Overdue Balance</p>
+            <p class="text-2xl font-black text-rose-600 mt-1"><span class="currency-symbol">₹</span><span id="kpi-pending-amount">0</span></p>
+            <span id="kpi-pending-sub" class="text-[11px] text-rose-500 font-semibold flex items-center gap-1 mt-1">
+              <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> 0 Unpaid Bills
+            </span>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+            <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+          </div>
+        </div>
+
+        <!-- Electricity Consumption Card -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">Power Consumed (Units)</p>
+            <p class="text-2xl font-black text-amber-600 mt-1"><span id="kpi-power-units">0</span> <span class="text-sm font-normal text-slate-400">kWh</span></p>
+            <span id="kpi-power-sub" class="text-[11px] text-slate-500 font-medium flex items-center gap-1 mt-1">
+              <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i> Approx. <span class="currency-symbol">₹</span><span id="kpi-power-cost">0</span>
+            </span>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <i data-lucide="zap" class="w-6 h-6"></i>
+          </div>
+        </div>
+
+        <!-- Occupancy Card -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">Active Tenants / Rooms</p>
+            <p class="text-2xl font-black text-slate-900 mt-1"><span id="kpi-active-tenants">0</span> <span class="text-sm font-normal text-slate-400">Rooms</span></p>
+            <span id="kpi-vacant-sub" class="text-[11px] text-slate-500 font-medium flex items-center gap-1 mt-1">
+              <i data-lucide="home" class="w-3.5 h-3.5 text-brand-600"></i> Next Due in <span id="kpi-next-due-days" class="font-bold text-slate-700">--</span>
+            </span>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+            <i data-lucide="users" class="w-6 h-6"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Monthly Collections & Billing Trends -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">Monthly Collections & Invoiced Rent</h3>
+              <p class="text-xs text-slate-500">Comparison of total invoiced rent vs. actual collected revenue</p>
+            </div>
+            <span class="text-xs text-slate-400 font-medium">Last 6 Months</span>
+          </div>
+          <div class="h-64 relative">
+            <canvas id="revenueChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Electricity Usage Breakdown -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">Electricity Consumption by Room</h3>
+              <p class="text-xs text-slate-500">Sub-meter usage distribution</p>
+            </div>
+          </div>
+          <div class="h-64 relative flex items-center justify-center">
+            <canvas id="powerChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Overdue Bills & Due Date Actions List -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+              <i data-lucide="clock" class="w-4 h-4 text-rose-500"></i>
+              Overdue & Pending Payments
+            </h3>
+            <p class="text-xs text-slate-500">Tenants with unpaid invoices, past due dates, or verification requests</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="batchRemindOverdueTenants()" title="Queue reminders to all overdue tenants" class="px-3 py-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition flex items-center gap-1.5">
+              <i data-lucide="bell" class="w-3.5 h-3.5"></i> Remind All Overdue
+            </button>
+            <button onclick="switchTab('rent')" class="text-xs font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1">
+              View All Invoices <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100">
+              <tr>
+                <th class="py-3 px-4">Tenant & Room</th>
+                <th class="py-3 px-4">Billing Month</th>
+                <th class="py-3 px-4">Next Due Date</th>
+                <th class="py-3 px-4">Due Breakdown</th>
+                <th class="py-3 px-4">Total Due</th>
+                <th class="py-3 px-4">Status & Proof</th>
+                <th class="py-3 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="dashboard-overdue-tbody" class="divide-y divide-slate-100">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- OWNER TAB 2: TENANTS DIRECTORY -->
+    <section id="tab-tenants" class="tab-content hidden space-y-6">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Tenant Directory & Records</h2>
+          <p class="text-xs text-slate-500">Track move-in dates, Aadhaar cards (front & back), PINs, maintenance fees, and final move-out clearance</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <!-- Status Filter -->
+          <select id="filter-tenant-status" onchange="renderTenants()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-500 font-medium">
+            <option value="all">All Tenancy Statuses</option>
+            <option value="Active">Active Tenants</option>
+            <option value="Notice Period">Notice Period</option>
+            <option value="Vacated">Vacated / Settled</option>
+          </select>
+
+          <!-- Search Input -->
+          <div class="relative flex-1 sm:w-56">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input type="text" id="tenant-search" oninput="renderTenants()" placeholder="Search tenant, room, phone, Aadhaar..." class="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </div>
+
+          <button onclick="openSelectTenantDossierModal()" title="Export Comprehensive Tenant Report to PDF" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition shrink-0">
+            <i data-lucide="file-text" class="w-4 h-4"></i> Export PDF Dossier
+          </button>
+
+          <button onclick="openModal('modal-tenant')" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg text-white bg-brand-600 hover:bg-brand-700 transition shrink-0 shadow-sm">
+            <i data-lucide="plus" class="w-4 h-4"></i> Add Tenant
+          </button>
+        </div>
+      </div>
+
+      <!-- Tenants Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="py-3.5 px-4">Room / Unit</th>
+                <th class="py-3.5 px-4">Tenant & Aadhaar Info</th>
+                <th class="py-3.5 px-4">Rent & Maint.</th>
+                <th class="py-3.5 px-4">Move-In Date</th>
+                <th class="py-3.5 px-4">Next Rent Due Date</th>
+                <th class="py-3.5 px-4">Login PIN</th>
+                <th class="py-3.5 px-4">Meter & Base</th>
+                <th class="py-3.5 px-4">Status</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tenant-table-body" class="divide-y divide-slate-100">
+              <!-- Dynamically rendered -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- OWNER TAB 3: ELECTRICITY MONITOR -->
+    <section id="tab-electricity" class="tab-content hidden space-y-6">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Electricity Sub-Meter Monitor</h2>
+          <p class="text-xs text-slate-500">Record previous & current meter readings, compute units consumed, and calculate power bills</p>
+        </div>
+        <div class="flex items-center gap-3 w-full sm:w-auto">
+          <select id="filter-electricity-month" onchange="renderElectricityTable()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-amber-500">
+            <option value="all">All Months</option>
+          </select>
+          <button onclick="openModal('modal-electricity')" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg text-white bg-amber-600 hover:bg-amber-700 transition shrink-0 shadow-sm">
+            <i data-lucide="zap" class="w-4 h-4"></i> Log Meter Reading
+          </button>
+        </div>
+      </div>
+
+      <!-- Meter Formula Explanation Card -->
+      <div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="help-circle" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="text-xs font-bold text-amber-900">Electricity Sub-Meter Formula</span>
+            <p class="text-[11px] text-amber-800">
+              Units Consumed = (Current Reading - Previous Reading) • Total Bill = (Units × Rate/Unit) + Fixed Meter Charge
+            </p>
+          </div>
+        </div>
+        <button onclick="openModal('modal-settings')" class="text-xs font-semibold text-amber-800 hover:text-amber-950 underline shrink-0">
+          Edit Default Rate (<span class="currency-symbol">₹</span><span id="banner-rate-val">8.5</span>/unit)
+        </button>
+      </div>
+
+      <!-- Electricity Log Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="py-3.5 px-4">Billing Month</th>
+                <th class="py-3.5 px-4">Tenant & Room</th>
+                <th class="py-3.5 px-4">Prev Reading</th>
+                <th class="py-3.5 px-4">Curr Reading</th>
+                <th class="py-3.5 px-4">Net Units (kWh)</th>
+                <th class="py-3.5 px-4">Rate & Fixed</th>
+                <th class="py-3.5 px-4">Total Power Bill</th>
+                <th class="py-3.5 px-4">Status</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="electricity-table-body" class="divide-y divide-slate-100">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- OWNER TAB 4: RENT & COMBINED BILLS LEDGER -->
+    <section id="tab-rent" class="tab-content hidden space-y-6">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Rent & Utility Bills Ledger</h2>
+          <p class="text-xs text-slate-500">Track monthly bills, filter by month, view payment screenshots, and send WhatsApp & SMS reminders</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <!-- Month-Wise Filter -->
+          <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+            <select id="filter-rent-month" onchange="renderRentLedger()" class="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none font-medium text-slate-700">
+              <option value="all">All Months</option>
+            </select>
+          </div>
+
+          <!-- Status Filter -->
+          <select id="filter-rent-status" onchange="renderRentLedger()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-500 font-medium">
+            <option value="all">All Payment Statuses</option>
+            <option value="Verification Pending">⏳ Verification Pending (Proof Uploaded)</option>
+            <option value="Paid">Paid</option>
+            <option value="Pending">Pending</option>
+            <option value="Overdue">Overdue</option>
+            <option value="Partial">Partial</option>
+          </select>
+
+          <!-- Search Input -->
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2"></i>
+            <input type="text" id="filter-rent-search" oninput="renderRentLedger()" placeholder="Search tenant..." class="w-32 sm:w-40 pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-500">
+          </div>
+
+          <button onclick="openModal('modal-rent')" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg text-white bg-brand-600 hover:bg-brand-700 transition shrink-0 shadow-sm">
+            <i data-lucide="plus" class="w-4 h-4"></i> New Rent Invoice
+          </button>
+        </div>
+      </div>
+
+      <!-- Month Financial Summary Banner -->
+      <div id="rent-month-summary-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <!-- Dynamically populated via renderRentLedger() -->
+      </div>
+
+      <!-- Ledger Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="py-3.5 px-4">Invoice / Month</th>
+                <th class="py-3.5 px-4">Tenant & Unit</th>
+                <th class="py-3.5 px-4">Rent</th>
+                <th class="py-3.5 px-4">Power Bill</th>
+                <th class="py-3.5 px-4">Maint / Water</th>
+                <th class="py-3.5 px-4">Total Due</th>
+                <th class="py-3.5 px-4">Paid</th>
+                <th class="py-3.5 px-4">Balance</th>
+                <th class="py-3.5 px-4">Status & Proof</th>
+                <th class="py-3.5 px-4 text-center">Remind</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="rent-table-body" class="divide-y divide-slate-100">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- OWNER TAB 5: QUICK METER CALCULATOR -->
+    <section id="tab-calculator" class="tab-content hidden space-y-6">
+      <div class="max-w-2xl mx-auto bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center gap-3 border-b border-slate-100 pb-4 mb-6">
+          <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
+            <i data-lucide="calculator" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Instant Electricity Sub-Meter Calculator</h2>
+            <p class="text-xs text-slate-500">Calculate net units and charges instantly before saving to tenant record</p>
+          </div>
+        </div>
+
+        <div class="space-y-4 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Previous Meter Reading (kWh)</label>
+              <input type="number" id="calc-prev" value="1200" oninput="updateTabCalculator()" class="w-full border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Current Meter Reading (kWh)</label>
+              <input type="number" id="calc-curr" value="1345" oninput="updateTabCalculator()" class="w-full border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Rate per Unit (<span class="currency-symbol">₹</span>)</label>
+              <input type="number" step="0.1" id="calc-rate" value="8.5" oninput="updateTabCalculator()" class="w-full border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Fixed / Maintenance Charge (<span class="currency-symbol">₹</span>)</label>
+              <input type="number" id="calc-fixed" value="50" oninput="updateTabCalculator()" class="w-full border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+            </div>
+          </div>
+
+          <!-- Calculation Summary Box -->
+          <div class="bg-amber-50/80 rounded-2xl p-5 border border-amber-200 mt-6 space-y-3">
+            <div class="flex justify-between items-center text-amber-900 font-medium">
+              <span>Net Units Consumed:</span>
+              <span class="font-bold text-base"><span id="calc-result-units">145</span> Units</span>
+            </div>
+            <div class="flex justify-between items-center text-amber-900 font-medium">
+              <span>Energy Charges (Units × Rate):</span>
+              <span class="font-semibold"><span class="currency-symbol">₹</span><span id="calc-result-energy">1232.50</span></span>
+            </div>
+            <div class="flex justify-between items-center text-amber-900 font-medium">
+              <span>Fixed Charge:</span>
+              <span class="font-semibold"><span class="currency-symbol">₹</span><span id="calc-result-fixed">50.00</span></span>
+            </div>
+            <div class="border-t border-amber-200/80 pt-3 flex justify-between items-center text-slate-900">
+              <span class="text-sm font-extrabold">Total Electricity Bill:</span>
+              <span class="text-2xl font-black text-amber-700"><span class="currency-symbol">₹</span><span id="calc-result-total">1282.50</span></span>
+            </div>
+          </div>
+
+          <div class="pt-4 flex justify-end">
+            <button onclick="applyCalcToMeterModal()" class="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs shadow-md shadow-amber-600/20 transition flex items-center gap-2">
+              <i data-lucide="plus" class="w-4 h-4"></i> Transfer Calculation to New Meter Log
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TENANT PERSONAL PORTAL VIEW                -->
+    <!-- (Shown ONLY when a tenant is logged in)    -->
+    <!-- ========================================== -->
+    <section id="tab-tenant-portal" class="tab-content hidden space-y-6 animate-fade-in">
+      
+      <!-- Tenant Welcome Banner with Move-In & Next Due Dates -->
+      <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-brand-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-brand-200 text-xs font-medium mb-3 border border-white/10">
+              <i data-lucide="user" class="w-3.5 h-3.5"></i> Tenant Profile Portal
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black tracking-tight" id="tportal-welcome-name">Welcome, Tenant</h1>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1">
+              Unit: <span id="tportal-room-badge" class="font-bold text-amber-300">Room 101</span> • 
+              Meter No: <span id="tportal-meter-badge" class="font-mono text-slate-200">MTR-101-A</span>
+            </p>
+            <!-- Tenant Govt ID Badge -->
+            <div class="mt-2.5 inline-flex items-center gap-2 bg-white/10 px-3 py-1 rounded-lg text-xs" id="tportal-id-badge-container">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-blue-300"></i>
+              <span id="tportal-id-text" class="text-slate-200">Aadhaar Card: Registered</span>
+            </div>
+          </div>
+
+          <!-- Move-in & Next Rent Due Countdown Chips -->
+          <div class="grid grid-cols-2 gap-3 sm:gap-4 shrink-0">
+            <!-- Move In Date Card -->
+            <div class="bg-white/10 backdrop-blur-md border border-white/10 p-3.5 rounded-2xl">
+              <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Move-In Date</span>
+              <div class="text-sm sm:text-base font-extrabold text-white mt-0.5" id="tportal-movein-date">-</div>
+              <span class="text-[10px] text-emerald-300 block mt-0.5" id="tportal-residence-tenure">Active Resident</span>
+            </div>
+            <!-- Next Rent Due Date Card -->
+            <div class="bg-gradient-to-br from-amber-500/20 to-orange-500/20 backdrop-blur-md border border-amber-400/30 p-3.5 rounded-2xl">
+              <span class="text-[10px] uppercase font-bold text-amber-300 block tracking-wider">Next Rent Due Date</span>
+              <div class="text-sm sm:text-base font-black text-amber-200 mt-0.5" id="tportal-next-rent-date">-</div>
+              <span class="text-[10px] font-bold text-amber-400 block mt-0.5" id="tportal-due-countdown">Due soon</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Bill & UPI QR Scan-and-Pay Hero -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Left: Statement Breakdown & Upload Proof (2 Cols) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm lg:col-span-2 space-y-5">
+          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Latest Billing Statement</span>
+                <span id="tportal-bill-status-pill" class="px-2.5 py-0.5 rounded-full text-xs font-bold badge-pending">Pending</span>
+              </div>
+              <h3 class="text-xl font-black text-slate-900 mt-1" id="tportal-bill-month-title">Current Month Bill</h3>
+              <p class="text-xs text-slate-500">Includes monthly base rent, electricity sub-meter bill, and water motor / maintenance</p>
+            </div>
+            <div class="text-left sm:text-right">
+              <span class="text-xs text-slate-400 font-semibold block uppercase">Total Amount Due</span>
+              <div class="text-3xl font-black text-slate-900"><span class="currency-symbol">₹</span><span id="tportal-bill-total-due">0</span></div>
+            </div>
+          </div>
+
+          <!-- Breakdown Grid (4 components) -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+              <span class="text-slate-400 block font-medium">Monthly Rent</span>
+              <span class="text-base font-bold text-slate-900 mt-0.5 block"><span class="currency-symbol">₹</span><span id="tportal-base-rent">0</span></span>
+            </div>
+            <div class="bg-amber-50/60 p-3 rounded-xl border border-amber-100">
+              <span class="text-amber-800 block font-medium flex items-center gap-1">
+                <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i> Power Sub-Meter
+              </span>
+              <span class="text-base font-bold text-amber-700 mt-0.5 block"><span class="currency-symbol">₹</span><span id="tportal-power-bill">0</span></span>
+              <span class="text-[10px] text-amber-600 block" id="tportal-power-units-sub">0 Units consumed</span>
+            </div>
+            <div class="bg-blue-50/60 p-3 rounded-xl border border-blue-100">
+              <span class="text-blue-800 block font-medium flex items-center gap-1">
+                <i data-lucide="droplet" class="w-3.5 h-3.5 text-blue-500"></i> Water Motor & Maint.
+              </span>
+              <span class="text-base font-bold text-blue-700 mt-0.5 block"><span class="currency-symbol">₹</span><span id="tportal-maintenance-bill">0</span></span>
+              <span class="text-[10px] text-blue-600 block">Water motor & common</span>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+              <span class="text-slate-400 block font-medium">Other Adjustments</span>
+              <span class="text-base font-bold text-slate-900 mt-0.5 block"><span class="currency-symbol">₹</span><span id="tportal-other-bill">0</span></span>
+            </div>
+          </div>
+
+          <!-- Proof Submission / Receipt Status Area -->
+          <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4" id="tportal-action-container">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- Right: Dynamic Automated UPI QR Code Payment Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between items-center text-center">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold mb-3">
+              <i data-lucide="qr-code" class="w-3.5 h-3.5 text-emerald-600"></i> Instant Scan & Pay
+            </div>
+            <h4 class="text-sm font-bold text-slate-900">Dynamic UPI Payment QR</h4>
+            <p class="text-[11px] text-slate-500 mt-0.5">Scan with GPay, PhonePe, Paytm, or BHIM</p>
+          </div>
+
+          <div class="my-4 p-3 bg-white border-2 border-slate-900 rounded-2xl shadow-sm relative">
+            <div id="tportal-qr-code-box" class="w-40 h-40 flex items-center justify-center">
+              <!-- Dynamically populated UPI QR Code SVG -->
+            </div>
+            <span class="text-[9px] font-bold uppercase tracking-wider text-slate-500 block mt-1">Pre-filled with exact amount</span>
+          </div>
+
+          <div class="w-full text-xs space-y-1">
+            <div class="p-2 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
+              <span class="text-slate-400 text-[10px]">Pay to UPI ID:</span>
+              <span class="font-mono font-bold text-slate-900 text-[11px]">silveroak.owner@okhdfcbank</span>
+            </div>
+            <p class="text-[10px] text-slate-400">After payment, take a screenshot and click "Upload Screenshot".</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tenant's Registered Aadhaar Card Display Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+              <i data-lucide="shield-check" class="w-4 h-4"></i>
+            </span>
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">My Registered Government ID Proof (Aadhaar Card)</h3>
+              <p class="text-xs text-slate-500">Front and back scans registered with landlord for legal tenancy verification</p>
+            </div>
+          </div>
+          <span id="tportal-id-verified-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold badge-verified">Verified</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="tportal-aadhaar-scans-container">
+          <!-- Front Side -->
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800">Aadhaar Card - Front Side</span>
+              <span class="text-[10px] text-slate-500 font-mono" id="tportal-aadhaar-no-front">7829 4501 9234</span>
+            </div>
+            <div class="bg-white rounded-lg p-2 border border-slate-100 flex items-center justify-center min-h-[160px]">
+              <img id="tportal-aadhaar-front-img" src="" alt="Aadhaar Front" class="max-h-40 w-auto object-contain rounded">
+              <span id="tportal-aadhaar-front-empty" class="hidden text-xs text-slate-400">Front photo not uploaded</span>
+            </div>
+          </div>
+
+          <!-- Back Side -->
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800">Aadhaar Card - Back Side</span>
+              <span class="text-[10px] text-slate-500 font-mono" id="tportal-aadhaar-no-back">Address Side</span>
+            </div>
+            <div class="bg-white rounded-lg p-2 border border-slate-100 flex items-center justify-center min-h-[160px]">
+              <img id="tportal-aadhaar-back-img" src="" alt="Aadhaar Back" class="max-h-40 w-auto object-contain rounded">
+              <span id="tportal-aadhaar-back-empty" class="hidden text-xs text-slate-400">Back photo not uploaded</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tenant's Past Bills & Invoices Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-slate-900 text-sm">My Rent & Payment History</h3>
+            <p class="text-xs text-slate-500">All your monthly statements and downloadable receipts</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="py-3 px-4">Billing Month</th>
+                <th class="py-3 px-4">Base Rent</th>
+                <th class="py-3 px-4">Electricity</th>
+                <th class="py-3 px-4">Water / Maint</th>
+                <th class="py-3 px-4">Total Due</th>
+                <th class="py-3 px-4">Paid</th>
+                <th class="py-3 px-4">Status & Proof</th>
+                <th class="py-3 px-4 text-right">Receipt</th>
+              </tr>
+            </thead>
+            <tbody id="tportal-invoices-tbody" class="divide-y divide-slate-100">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================== MODALS ======================== -->
+
+  <!-- MODAL: SECURE LOGIN, SIGN-UP & ROLE SWITCHER -->
+  <div id="modal-auth" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="lock" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">TenantPulse Portal Access</h3>
+            <p class="text-[11px] text-slate-500">Log in or create a new resident account</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-auth')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Auth Mode Tabs (3 tabs: Login, Sign Up, Owner) -->
+      <div class="grid grid-cols-3 gap-1.5 mt-4 bg-slate-100 p-1 rounded-xl text-xs font-bold text-slate-600">
+        <button onclick="switchAuthTab('tenant')" id="auth-tab-btn-tenant" class="py-2 rounded-lg bg-white text-slate-900 shadow-sm transition flex items-center justify-center gap-1">
+          <i data-lucide="user" class="w-3.5 h-3.5 text-emerald-600"></i> Tenant
+        </button>
+        <button onclick="switchAuthTab('signup')" id="auth-tab-btn-signup" class="py-2 rounded-lg text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1">
+          <i data-lucide="user-plus" class="w-3.5 h-3.5 text-brand-600"></i> Sign Up
+        </button>
+        <button onclick="switchAuthTab('owner')" id="auth-tab-btn-owner" class="py-2 rounded-lg text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-brand-600"></i> Owner
+        </button>
+      </div>
+
+      <!-- TAB 1: TENANT LOGIN FORM (PASSWORD FIELD WIPED AUTOMATICALLY) -->
+      <div id="auth-view-tenant" class="space-y-4 mt-5 text-xs">
+        <p class="text-slate-500 text-[11px]">Tenants log in using their registered <strong>Phone Number</strong> (or Room #) and their <strong>4-digit PIN</strong>.</p>
+
+        <form onsubmit="handleTenantLoginForm(event)" class="space-y-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Mobile Phone Number or Room # *</label>
+            <div class="relative">
+              <i data-lucide="phone" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+              <input type="text" id="login-tenant-identifier" required placeholder="e.g. 98201 12345 or Room 101" class="w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-xs">
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tenant 4-Digit Passcode / PIN *</label>
+            <div class="relative">
+              <i data-lucide="key" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+              <input type="password" id="login-tenant-pin" required maxlength="6" autocomplete="off" placeholder="Enter your 4-digit PIN" class="w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-xs font-mono">
+            </div>
+          </div>
+
+          <div id="login-tenant-error" class="hidden p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold"></div>
+
+          <button type="submit" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2">
+            <i data-lucide="log-in" class="w-4 h-4"></i> Sign In to My Tenant Portal
+          </button>
+        </form>
+
+        <!-- Fast 1-Click Demo Logins -->
+        <div class="pt-3 border-t border-slate-100">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-2">Registered Resident Accounts:</span>
+          <div class="flex flex-wrap gap-1.5" id="demo-tenant-quick-buttons">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: NEW TENANT SIGN UP FORM (COMPULSORY AADHAAR FRONT & BACK) -->
+      <div id="auth-view-signup" class="hidden space-y-3 mt-4 text-xs">
+        <div class="bg-indigo-50/70 p-3 rounded-xl border border-indigo-100 text-indigo-900">
+          <span class="font-bold block">New Tenant Registration:</span>
+          <span class="text-[11px] text-indigo-700">Fill details and upload compulsory Aadhaar Card (Front & Back) to create account.</span>
+        </div>
+
+        <form onsubmit="handleTenantSignupForm(event)" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Your Full Name *</label>
+              <input type="text" id="signup-name" required placeholder="e.g. Rahul Sharma" class="w-full border border-slate-200 rounded-lg p-2 text-xs focus:ring-1 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Room / Unit # *</label>
+              <input type="text" id="signup-room" required placeholder="e.g. Room 205" class="w-full border border-slate-200 rounded-lg p-2 text-xs focus:ring-1 focus:ring-brand-500 focus:outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Mobile Phone Number *</label>
+              <input type="tel" id="signup-phone" required placeholder="e.g. 98765 43210" class="w-full border border-slate-200 rounded-lg p-2 text-xs focus:ring-1 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Choose a 4-Digit PIN *</label>
+              <input type="password" id="signup-pin" required maxlength="6" autocomplete="off" placeholder="Set 4-digit PIN" class="w-full border border-slate-200 rounded-lg p-2 text-xs focus:ring-1 focus:ring-brand-500 focus:outline-none font-mono">
+            </div>
+          </div>
+
+          <!-- Government ID Proof Section in Sign Up (Front & Back Compulsory) -->
+          <div class="bg-blue-50/70 p-3 rounded-2xl border border-blue-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+                <i data-lucide="shield-alert" class="w-4 h-4 text-rose-500"></i> Aadhaar Card Info (Compulsory) *
+              </span>
+              <span class="text-[10px] font-bold text-rose-600 uppercase tracking-wider bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">Mandatory</span>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">12-Digit Aadhaar Card Number *</label>
+              <input type="text" id="signup-aadhaar-number" required maxlength="14" placeholder="e.g. 7829 4501 9234" class="w-full border border-slate-200 rounded-lg p-2 text-xs focus:ring-1 focus:ring-brand-500 focus:outline-none font-mono">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <!-- Front Photo -->
+              <div class="bg-white p-2.5 rounded-xl border border-blue-200">
+                <label class="block text-[10px] font-bold text-slate-700 mb-1 flex items-center justify-between">
+                  <span>Aadhaar Front Photo *</span>
+                  <span id="signup-front-badge" class="text-rose-500 font-semibold text-[9px]">Missing</span>
+                </label>
+                <input type="file" id="signup-aadhaar-front-file" accept="image/*" required onchange="previewSignupAadhaarFront(event)" class="w-full text-[10px] file:mr-1 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[10px] file:bg-blue-50 file:text-blue-800">
+                <div id="signup-front-preview-box" class="hidden mt-1.5">
+                  <img id="signup-front-preview-img" src="" alt="Aadhaar Front" class="h-16 w-auto object-contain rounded border border-slate-200 mx-auto">
+                </div>
+              </div>
+
+              <!-- Back Photo -->
+              <div class="bg-white p-2.5 rounded-xl border border-blue-200">
+                <label class="block text-[10px] font-bold text-slate-700 mb-1 flex items-center justify-between">
+                  <span>Aadhaar Back Photo *</span>
+                  <span id="signup-back-badge" class="text-rose-500 font-semibold text-[9px]">Missing</span>
+                </label>
+                <input type="file" id="signup-aadhaar-back-file" accept="image/*" required onchange="previewSignupAadhaarBack(event)" class="w-full text-[10px] file:mr-1 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[10px] file:bg-blue-50 file:text-blue-800">
+                <div id="signup-back-preview-box" class="hidden mt-1.5">
+                  <img id="signup-back-preview-img" src="" alt="Aadhaar Back" class="h-16 w-auto object-contain rounded border border-slate-200 mx-auto">
+                </div>
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-500">Note: Both Front & Back photos of your Aadhaar card are required by law for residential tenant registration.</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Monthly Rent (<span class="currency-symbol">₹</span>) *</label>
+              <input type="number" id="signup-rent" required min="0" placeholder="12000" class="w-full border border-slate-200 rounded-lg p-2 text-xs focus:ring-1 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Move-In Date *</label>
+              <input type="date" id="signup-movein" required class="w-full border border-slate-200 rounded-lg p-2 text-xs focus:ring-1 focus:ring-brand-500 focus:outline-none bg-white">
+            </div>
+          </div>
+
+          <div id="signup-error-box" class="hidden p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold"></div>
+
+          <button type="submit" class="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-xs shadow-md shadow-brand-600/20 transition flex items-center justify-center gap-2">
+            <i data-lucide="check-circle" class="w-4 h-4"></i> Complete Registration & Log In
+          </button>
+        </form>
+      </div>
+
+      <!-- TAB 3: OWNER LOGIN FORM (PASSWORD FIELD WIPED AUTOMATICALLY) -->
+      <div id="auth-view-owner" class="hidden space-y-4 mt-5 text-xs">
+        <p class="text-slate-500 text-[11px]">Enter your Owner / Property Manager Master Passcode to manage all rooms, financial ledgers, and meter readings.</p>
+
+        <form onsubmit="handleOwnerLoginForm(event)" class="space-y-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Owner Master Passcode / PIN *</label>
+            <div class="relative">
+              <i data-lucide="shield" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+              <input type="password" id="login-owner-pin" required autocomplete="off" placeholder="Enter Owner Master PIN" class="w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none text-xs font-mono">
+            </div>
+          </div>
+
+          <div id="login-owner-error" class="hidden p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold"></div>
+
+          <button type="submit" class="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-xs shadow-md shadow-brand-600/20 transition flex items-center justify-center gap-2">
+            <i data-lucide="shield-check" class="w-4 h-4"></i> Sign In as Property Owner
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SEND NOTIFICATION REMINDER (WHATSAPP & SMS) -->
+  <div id="modal-reminder" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+            <i data-lucide="bell-ring" class="w-5 h-5"></i>
+          </span>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Rent Due Notification Reminder</h3>
+            <p class="text-[11px] text-slate-500">Send WhatsApp or SMS reminder with rent, electricity & maintenance breakdown</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-reminder')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 mt-4 text-xs">
+        <!-- Tenant & Invoice Details Banner -->
+        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 flex items-center justify-between">
+          <div>
+            <span class="text-[10px] text-slate-400 font-bold uppercase block">Recipient Tenant</span>
+            <span id="remind-tenant-name" class="font-bold text-slate-900 text-sm">Aarav Sharma</span>
+            <span id="remind-tenant-phone" class="text-slate-500 block text-[11px] mt-0.5">+91 98201 12345</span>
+          </div>
+          <div class="text-right">
+            <span class="text-[10px] text-slate-400 font-bold uppercase block">Total Due Amount</span>
+            <span id="remind-total-due" class="font-black text-rose-600 text-lg">₹13,740</span>
+            <span id="remind-due-days-badge" class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Due in 5 days</span>
+          </div>
+        </div>
+
+        <!-- Breakdown Chips -->
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-100/70 p-2 rounded-xl">
+            <span class="text-[10px] text-slate-400 block">Base Rent</span>
+            <span class="font-bold text-slate-800" id="remind-base-rent">₹12,000</span>
+          </div>
+          <div class="bg-amber-50 p-2 rounded-xl border border-amber-100">
+            <span class="text-[10px] text-amber-700 block">Power Bill</span>
+            <span class="font-bold text-amber-700" id="remind-power-bill">₹1,240</span>
+          </div>
+          <div class="bg-blue-50 p-2 rounded-xl border border-blue-100">
+            <span class="text-[10px] text-blue-700 block">Water / Maint</span>
+            <span class="font-bold text-blue-700" id="remind-maintenance-bill">₹500</span>
+          </div>
+        </div>
+
+        <!-- Message Preview Box -->
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Pre-formatted Message Preview (Editable):</label>
+          <textarea id="remind-message-text" rows="8" class="w-full text-xs font-mono p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-1 focus:ring-brand-500 focus:outline-none"></textarea>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+          <!-- WhatsApp Action -->
+          <button onclick="dispatchWhatsAppReminder()" class="w-full py-2.5 px-4 btn-whatsapp font-bold rounded-xl text-xs shadow-md shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+            <i data-lucide="message-circle" class="w-4 h-4"></i> Send via WhatsApp
+          </button>
+          <!-- SMS (MSG) Action -->
+          <button onclick="dispatchSmsReminder()" class="w-full py-2.5 px-4 btn-sms font-bold rounded-xl text-xs shadow-md shadow-blue-500/20 transition flex items-center justify-center gap-2">
+            <i data-lucide="smartphone" class="w-4 h-4"></i> Send via SMS (MSG)
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button onclick="copyReminderText()" class="text-slate-600 hover:text-slate-900 font-semibold text-xs flex items-center gap-1.5 py-1 px-2 rounded-lg hover:bg-slate-100 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Message Text
+          </button>
+          <button onclick="closeModal('modal-reminder')" class="px-4 py-2 font-medium text-slate-500 hover:bg-slate-100 rounded-lg">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: UPLOAD PAYMENT SCREENSHOT PROOF (TENANT VIEW) -->
+  <div id="modal-upload-proof" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+            <i data-lucide="upload" class="w-5 h-5"></i>
+          </span>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Upload Payment Screenshot</h3>
+            <p class="text-[11px] text-slate-500">Submit UPI / Bank receipt proof for landlord verification</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-upload-proof')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-upload-proof" onsubmit="handleTenantSubmitProof(event)" class="space-y-4 mt-4 text-xs">
+        <input type="hidden" id="proof-invoice-id">
+
+        <div class="bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-100 flex items-center justify-between">
+          <div>
+            <span class="text-[10px] text-indigo-700 font-bold uppercase block">Invoice Month</span>
+            <span id="proof-invoice-month" class="font-bold text-indigo-950 text-sm">November 2026</span>
+          </div>
+          <div class="text-right">
+            <span class="text-[10px] text-indigo-700 font-bold uppercase block">Amount Paid</span>
+            <span id="proof-invoice-total" class="font-black text-indigo-950 text-base">₹13,740</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Payment Method *</label>
+            <select id="proof-payment-mode" required class="w-full border border-slate-200 rounded-lg p-2.5 text-xs focus:ring-1 focus:ring-brand-500 focus:outline-none">
+              <option value="UPI">Google Pay / PhonePe / Paytm (UPI)</option>
+              <option value="Bank Transfer">Bank Transfer / IMPS / NEFT</option>
+              <option value="Cash">Cash Handover</option>
+              <option value="Cheque">Cheque Deposit</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Transaction Ref / UTR # *</label>
+            <input type="text" id="proof-txn-ref" required placeholder="e.g. 632901847120" class="w-full border border-slate-200 rounded-lg p-2.5 text-xs focus:ring-1 focus:ring-brand-500 focus:outline-none font-mono">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Payment Screenshot / Photo *</label>
+          <div class="border-2 border-dashed border-slate-300 rounded-2xl p-4 text-center hover:border-brand-500 transition cursor-pointer bg-slate-50" onclick="document.getElementById('proof-image-file').click()">
+            <input type="file" id="proof-image-file" accept="image/*" class="hidden" onchange="previewProofImage(event)">
+            <div id="proof-dropzone-prompt" class="space-y-1">
+              <i data-lucide="image-plus" class="w-8 h-8 text-slate-400 mx-auto"></i>
+              <p class="text-xs font-semibold text-slate-700">Click to upload payment screenshot</p>
+              <p class="text-[10px] text-slate-400">Supports PNG, JPG, JPEG (Compressed automatically)</p>
+            </div>
+            <!-- Image Preview Box -->
+            <div id="proof-preview-container" class="hidden mt-2">
+              <img id="proof-preview-img" src="" alt="Proof Preview" class="screenshot-preview mx-auto shadow-sm border border-slate-200">
+              <span class="text-[10px] text-brand-600 block mt-1 font-semibold">Click again to change screenshot</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Notes / Remarks for Owner (Optional)</label>
+          <input type="text" id="proof-tenant-notes" placeholder="e.g. Transferred from HDFC Bank account" class="w-full border border-slate-200 rounded-lg p-2.5 text-xs focus:ring-1 focus:ring-brand-500 focus:outline-none">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-upload-proof')" class="px-4 py-2 font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-5 py-2 font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-md shadow-brand-500/20 transition flex items-center gap-1.5">
+            <i data-lucide="send" class="w-4 h-4"></i> Submit Proof for Approval
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: OWNER PAYMENT PROOF REVIEW & APPROVAL -->
+  <div id="modal-review-proof" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </span>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Review Tenant Payment Proof</h3>
+            <p class="text-[11px] text-slate-500">Verify screenshot and confirm bank transaction</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-review-proof')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 mt-4 text-xs">
+        <input type="hidden" id="review-invoice-id">
+
+        <!-- Tenant & Payment Meta -->
+        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 grid grid-cols-2 gap-3">
+          <div>
+            <span class="text-[10px] text-slate-400 font-bold uppercase block">Tenant / Unit</span>
+            <span id="review-tenant-info" class="font-bold text-slate-900 text-sm">Aarav Sharma (Room 101)</span>
+            <span id="review-invoice-month-badge" class="block text-slate-500 text-[11px] mt-0.5">Invoice: Nov 2026</span>
+          </div>
+          <div class="text-right">
+            <span class="text-[10px] text-slate-400 font-bold uppercase block">Claimed Payment</span>
+            <span id="review-invoice-total" class="font-black text-slate-900 text-lg">₹13,740</span>
+            <span id="review-mode-badge" class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800">UPI</span>
+          </div>
+        </div>
+
+        <!-- Transaction Reference -->
+        <div class="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100 flex items-center justify-between">
+          <div>
+            <span class="text-[10px] text-indigo-700 uppercase font-bold block">Transaction UTR / Reference ID</span>
+            <span id="review-txn-ref" class="font-mono font-bold text-indigo-950 text-xs">632901847120</span>
+          </div>
+          <button onclick="navigator.clipboard.writeText(document.getElementById('review-txn-ref').textContent); showToast('Copied UTR to clipboard!');" class="p-1.5 bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200 rounded-lg">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- Tenant Notes -->
+        <div id="review-notes-container" class="p-2.5 bg-slate-50 rounded-xl border border-slate-100 text-[11px] text-slate-600">
+          <span class="font-bold text-slate-800">Tenant Note: </span>
+          <span id="review-tenant-notes">Paid full amount via GPay to your QR code.</span>
+        </div>
+
+        <!-- Full Screenshot Viewer -->
+        <div>
+          <span class="font-bold text-slate-800 block mb-1.5">Submitted Payment Screenshot:</span>
+          <div class="bg-slate-900/5 rounded-2xl p-2 border border-slate-200 flex items-center justify-center">
+            <img id="review-screenshot-img" src="" alt="Submitted Receipt Screenshot" class="screenshot-preview shadow-sm max-h-[340px] w-auto">
+          </div>
+        </div>
+
+        <!-- Rejection Reason Input (Collapsible) -->
+        <div id="review-rejection-box" class="hidden p-3 bg-rose-50 rounded-xl border border-rose-200 space-y-2">
+          <label class="block font-bold text-rose-900 text-xs">Reason for Rejecting Proof:</label>
+          <input type="text" id="review-rejection-reason" placeholder="e.g. UTR not matching bank statement, incorrect amount" class="w-full text-xs border border-rose-300 rounded-lg p-2 focus:outline-none">
+          <div class="flex justify-end gap-2">
+            <button onclick="toggleRejectionBox()" class="px-3 py-1 font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button onclick="confirmRejectPaymentProof()" class="px-3 py-1 font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg">Confirm Rejection</button>
+          </div>
+        </div>
+
+        <!-- Verification Actions -->
+        <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2.5" id="review-main-actions">
+          <button onclick="toggleRejectionBox()" class="w-full sm:w-auto px-4 py-2 text-rose-600 hover:bg-rose-50 font-semibold rounded-xl border border-rose-200 transition">
+            Reject Proof
+          </button>
+          <button onclick="confirmApprovePaymentProof()" class="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-1.5">
+            <i data-lucide="check-circle" class="w-4 h-4"></i> Approve & Mark as Paid
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT TENANT -->
+  <div id="modal-tenant" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 id="modal-tenant-title" class="text-base font-bold text-slate-900">Add New Tenant</h3>
+        <button onclick="closeModal('modal-tenant')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-tenant" onsubmit="handleSaveTenant(event)" class="space-y-4 mt-4">
+        <input type="hidden" id="tenant-id">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tenant Full Name *</label>
+            <input type="text" id="tenant-name" required placeholder="e.g. John Doe" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Room / Flat / Unit # *</label>
+            <input type="text" id="tenant-room" required placeholder="e.g. Flat 204 or Room 3" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number (Login ID) *</label>
+            <input type="tel" id="tenant-phone" required placeholder="e.g. 98201 12345" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+            <input type="email" id="tenant-email" placeholder="e.g. tenant@gmail.com" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tenant Login PIN (4 Digits) *</label>
+            <input type="password" id="tenant-pin" required maxlength="6" autocomplete="off" placeholder="Set 4-digit PIN" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none font-mono">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Monthly Rent (<span class="currency-symbol">₹</span>) *</label>
+            <input type="number" id="tenant-rent" required min="0" placeholder="10000" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+        </div>
+
+        <!-- Maintenance Fee & Security Deposit -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Water Motor & Maint. (<span class="currency-symbol">₹</span>)</label>
+            <input type="number" id="tenant-maintenance" min="0" placeholder="500" value="500" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Security Deposit (<span class="currency-symbol">₹</span>)</label>
+            <input type="number" id="tenant-deposit" min="0" placeholder="20000" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tenancy Status</label>
+            <select id="tenant-status" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+              <option value="Active">Active</option>
+              <option value="Notice Period">Notice Period</option>
+              <option value="Vacated">Vacated</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Government ID Proof Section (Aadhaar Front & Back) -->
+        <div class="bg-blue-50/70 p-3.5 rounded-xl border border-blue-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-4 h-4 text-blue-600"></i> Aadhaar Card Verification Records
+            </span>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-900 cursor-pointer">
+              <input type="checkbox" id="tenant-id-verified" class="rounded text-blue-600 focus:ring-blue-500">
+              Verified by Landlord
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">ID Document Type</label>
+              <select id="tenant-id-type" class="w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-blue-500 focus:outline-none bg-white">
+                <option value="Aadhaar Card">Aadhaar Card</option>
+                <option value="PAN Card">PAN Card</option>
+                <option value="Passport">Passport</option>
+                <option value="Driving License">Driving License</option>
+                <option value="Voter ID">Voter ID</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">12-Digit Document Number</label>
+              <input type="text" id="tenant-id-number" placeholder="e.g. 7829 4501 9234" class="w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-blue-500 focus:outline-none bg-white font-mono">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Front Photo -->
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200">
+              <label class="block text-[10px] font-bold text-slate-700 mb-1">Aadhaar Front Photo</label>
+              <input type="file" id="tenant-id-front-file" accept="image/*" onchange="previewTenantIdFront(event)" class="w-full text-xs file:mr-1 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-xs file:bg-blue-50 file:text-blue-800">
+              <div id="tenant-front-preview-box" class="hidden mt-1.5 flex items-center justify-between">
+                <img id="tenant-front-preview-img" src="" alt="Front Thumbnail" class="h-12 w-auto object-contain rounded border border-slate-100">
+                <button type="button" onclick="clearTenantIdFrontImage()" class="text-[11px] text-rose-600 hover:underline">Remove</button>
+              </div>
+            </div>
+
+            <!-- Back Photo -->
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200">
+              <label class="block text-[10px] font-bold text-slate-700 mb-1">Aadhaar Back Photo</label>
+              <input type="file" id="tenant-id-back-file" accept="image/*" onchange="previewTenantIdBack(event)" class="w-full text-xs file:mr-1 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-xs file:bg-blue-50 file:text-blue-800">
+              <div id="tenant-back-preview-box" class="hidden mt-1.5 flex items-center justify-between">
+                <img id="tenant-back-preview-img" src="" alt="Back Thumbnail" class="h-12 w-auto object-contain rounded border border-slate-100">
+                <button type="button" onclick="clearTenantIdBackImage()" class="text-[11px] text-rose-600 hover:underline">Remove</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Move-in Date & Next Rent Due Date Section -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-bold text-slate-800 mb-1">Move-In Date *</label>
+            <input type="date" id="tenant-movein" required class="w-full text-xs border border-slate-300 rounded-lg p-2 focus:ring-1 focus:ring-brand-500 focus:outline-none bg-white">
+            <span class="text-[10px] text-slate-400">Date the tenant moved in</span>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-800 mb-1">Next Rent Due Date *</label>
+            <input type="date" id="tenant-next-due" required class="w-full text-xs border border-slate-300 rounded-lg p-2 focus:ring-1 focus:ring-brand-500 focus:outline-none bg-white">
+            <span class="text-[10px] text-slate-400">Next expected rent cycle date</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Electricity Meter Serial No.</label>
+            <input type="text" id="tenant-meter" placeholder="e.g. MTR-8849" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Initial Meter Reading (Baseline)</label>
+            <input type="number" id="tenant-base-reading" min="0" placeholder="0" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-tenant')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm">Save Tenant</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: LOG ELECTRICITY METER READING -->
+  <div id="modal-electricity" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+            <i data-lucide="zap" class="w-4 h-4"></i>
+          </span>
+          <h3 id="modal-electricity-title" class="text-base font-bold text-slate-900">Log Electricity Meter Reading</h3>
+        </div>
+        <button onclick="closeModal('modal-electricity')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-electricity" onsubmit="handleSaveElectricity(event)" class="space-y-4 mt-4">
+        <input type="hidden" id="electricity-id">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Select Tenant / Unit *</label>
+            <select id="elec-tenant-id" required onchange="handleTenantSelectForPower(this.value)" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+              <option value="">-- Choose Tenant --</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Billing Month *</label>
+            <input type="month" id="elec-month" required class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Previous Reading (kWh) *</label>
+            <input type="number" id="elec-prev-reading" required min="0" oninput="calculatePowerBillModal()" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Current Reading (kWh) *</label>
+            <input type="number" id="elec-curr-reading" required min="0" oninput="calculatePowerBillModal()" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+          </div>
+        </div>
+
+        <!-- Live Unit Calculation Box -->
+        <div class="p-3 bg-amber-50/70 rounded-xl border border-amber-200 flex items-center justify-between">
+          <div>
+            <span class="text-[11px] text-amber-800 font-medium">Calculated Consumption:</span>
+            <span class="text-sm font-bold text-amber-900 block"><span id="modal-power-units">0</span> kWh Units</span>
+          </div>
+          <div class="text-right">
+            <span class="text-[11px] text-amber-800 font-medium">Electricity Bill Amount:</span>
+            <span class="text-base font-black text-amber-700 block"><span class="currency-symbol">₹</span><span id="modal-power-total">0</span></span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Rate per Unit (<span class="currency-symbol">₹</span>)</label>
+            <input type="number" step="0.1" id="elec-rate" required oninput="calculatePowerBillModal()" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Fixed / Maintenance Charge (<span class="currency-symbol">₹</span>)</label>
+            <input type="number" id="elec-fixed-charge" value="50" oninput="calculatePowerBillModal()" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Reading Date</label>
+            <input type="date" id="elec-date" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Status</label>
+            <select id="elec-status" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+              <option value="Unpaid">Unpaid / Add to Rent</option>
+              <option value="Paid">Paid Directly</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Notes / Meter Photo Reference</label>
+          <input type="text" id="elec-notes" placeholder="e.g. AC usage increased this month" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-electricity')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm">Save Meter Reading</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE / EDIT RENT INVOICE -->
+  <div id="modal-rent" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 id="modal-rent-title" class="text-base font-bold text-slate-900">Create Monthly Rent & Utility Bill</h3>
+        <button onclick="closeModal('modal-rent')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-rent" onsubmit="handleSaveRent(event)" class="space-y-4 mt-4">
+        <input type="hidden" id="rent-id">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Select Tenant *</label>
+            <select id="rent-tenant-id" required onchange="handleTenantSelectForRent(this.value)" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+              <option value="">-- Choose Tenant --</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Billing Month *</label>
+            <input type="month" id="rent-month" required onchange="checkAutoElectricityForMonth()" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Base Rent (<span class="currency-symbol">₹</span>) *</label>
+            <input type="number" id="rent-base-amount" required min="0" oninput="calculateRentTotalModal()" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Power Bill (<span class="currency-symbol">₹</span>)</label>
+            <input type="number" id="rent-power-amount" min="0" value="0" oninput="calculateRentTotalModal()" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+            <span id="rent-power-linked-hint" class="text-[10px] text-amber-600 block mt-0.5"></span>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Water / Maint. (<span class="currency-symbol">₹</span>)</label>
+            <input type="number" id="rent-maintenance-amount" min="0" value="500" oninput="calculateRentTotalModal()" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+        </div>
+
+        <!-- Optional Other Adjustments -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Other Adjustments / Penalties (<span class="currency-symbol">₹</span>)</label>
+          <input type="number" id="rent-other-amount" min="0" value="0" oninput="calculateRentTotalModal()" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+        </div>
+
+        <!-- Total Sum Bar -->
+        <div class="p-3 bg-brand-50 rounded-xl border border-brand-100 flex items-center justify-between">
+          <span class="text-xs font-bold text-brand-900">Total Amount Due (Rent + Power + Maint):</span>
+          <span class="text-xl font-black text-brand-700"><span class="currency-symbol">₹</span><span id="rent-modal-total">0</span></span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Amount Paid (<span class="currency-symbol">₹</span>)</label>
+            <input type="number" id="rent-paid-amount" min="0" value="0" oninput="calculateRentTotalModal()" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Status</label>
+            <select id="rent-status" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+              <option value="Pending">Pending</option>
+              <option value="Verification Pending">Verification Pending (Proof Uploaded)</option>
+              <option value="Paid">Paid (Full)</option>
+              <option value="Partial">Partial</option>
+              <option value="Overdue">Overdue</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Method</label>
+            <select id="rent-method" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+              <option value="UPI">UPI / GPay / PhonePe</option>
+              <option value="Cash">Cash</option>
+              <option value="Bank Transfer">Bank Transfer / NEFT</option>
+              <option value="Cheque">Cheque</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Date</label>
+            <input type="date" id="rent-paid-date" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Notes / Remarks</label>
+          <input type="text" id="rent-notes" placeholder="e.g. Paid via UPI ref #12345" class="w-full text-xs border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-rent')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm">Save Invoice</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PRINTABLE OFFICIAL RENT RECEIPT -->
+  <div id="modal-receipt" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center pb-4 border-b border-slate-100 no-print">
+        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Payment Receipt Preview</span>
+        <div class="flex items-center gap-2">
+          <button onclick="window.print()" class="px-3.5 py-1.5 bg-brand-600 text-white rounded-lg text-xs font-bold hover:bg-brand-700 flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print / Save PDF
+          </button>
+          <button onclick="closeModal('modal-receipt')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable Area -->
+      <div id="printable-receipt-modal" class="pt-4 space-y-5 text-slate-800">
+        <!-- Receipt Header -->
+        <div class="flex justify-between items-start border-b border-slate-200 pb-4">
+          <div>
+            <h2 id="receipt-property-name" class="text-xl font-black text-slate-900 tracking-tight">Silver Oak Residency</h2>
+            <p id="receipt-landlord-phone" class="text-xs text-slate-500 mt-0.5">Phone: +91 98765 43210</p>
+            <p class="text-xs text-slate-400">Official Rent & Utility Bill Receipt</p>
+          </div>
+          <div class="text-right">
+            <span id="receipt-badge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider badge-paid">PAID</span>
+            <p class="text-xs text-slate-500 mt-1 font-mono">Invoice #<span id="receipt-no">INV-101</span></p>
+            <p class="text-[11px] text-slate-400">Date: <span id="receipt-date">22 Nov 2026</span></p>
+          </div>
+        </div>
+
+        <!-- Tenant Details Box -->
+        <div class="grid grid-cols-2 gap-4 bg-slate-50 p-3.5 rounded-xl border border-slate-100 text-xs">
+          <div>
+            <span class="text-slate-400 font-semibold uppercase text-[10px] block">Tenant Name</span>
+            <span id="receipt-tenant-name" class="font-bold text-slate-900 text-sm">Aarav Sharma</span>
+            <span id="receipt-tenant-phone" class="block text-slate-500 mt-0.5">+91 98201 12345</span>
+          </div>
+          <div>
+            <span class="text-slate-400 font-semibold uppercase text-[10px] block">Room / Flat & Month</span>
+            <span id="receipt-room" class="font-bold text-slate-900 text-sm">Room 101</span>
+            <span id="receipt-month" class="block text-brand-600 font-semibold mt-0.5">November 2026</span>
+          </div>
+        </div>
+
+        <!-- Electricity Meter Details (if applicable) -->
+        <div id="receipt-electricity-section" class="border border-amber-200 rounded-xl p-3.5 bg-amber-50/50">
+          <div class="flex items-center justify-between text-xs font-bold text-amber-900 mb-2">
+            <span class="flex items-center gap-1.5"><i data-lucide="zap" class="w-4 h-4 text-amber-500"></i> Electricity Consumption Details</span>
+            <span id="receipt-meter-no" class="font-mono text-[11px] text-amber-800">Meter: MTR-102</span>
+          </div>
+          <div class="grid grid-cols-4 gap-2 text-center text-xs">
+            <div class="bg-white p-2 rounded-lg border border-amber-100">
+              <span class="text-[10px] text-slate-400 uppercase block">Prev Reading</span>
+              <span id="receipt-prev-reading" class="font-bold text-slate-700">1200</span>
+            </div>
+            <div class="bg-white p-2 rounded-lg border border-amber-100">
+              <span class="text-[10px] text-slate-400 uppercase block">Curr Reading</span>
+              <span id="receipt-curr-reading" class="font-bold text-slate-700">1340</span>
+            </div>
+            <div class="bg-white p-2 rounded-lg border border-amber-100">
+              <span class="text-[10px] text-slate-400 uppercase block">Units (kWh)</span>
+              <span id="receipt-units" class="font-black text-amber-600">140</span>
+            </div>
+            <div class="bg-white p-2 rounded-lg border border-amber-100">
+              <span class="text-[10px] text-slate-400 uppercase block">Rate / Unit</span>
+              <span class="font-bold text-slate-700"><span class="currency-symbol">₹</span><span id="receipt-rate">8.0</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bill Itemized Breakdown Table -->
+        <table class="w-full text-xs">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-400 font-semibold uppercase text-[10px]">
+              <th class="py-2 text-left">Description</th>
+              <th class="py-2 text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr>
+              <td class="py-2.5 text-slate-700 font-medium">Monthly Rent</td>
+              <td class="py-2.5 text-right font-bold text-slate-900"><span class="currency-symbol">₹</span><span id="receipt-rent-amount">10,000</span></td>
+            </tr>
+            <tr>
+              <td class="py-2.5 text-slate-700 font-medium">Electricity Charges</td>
+              <td class="py-2.5 text-right font-bold text-amber-600"><span class="currency-symbol">₹</span><span id="receipt-power-amount">1,120</span></td>
+            </tr>
+            <tr>
+              <td class="py-2.5 text-slate-700 font-medium">Water Motor & Common Maintenance</td>
+              <td class="py-2.5 text-right font-bold text-blue-700"><span class="currency-symbol">₹</span><span id="receipt-maintenance-amount">500</span></td>
+            </tr>
+            <tr id="receipt-other-row" class="hidden">
+              <td class="py-2.5 text-slate-700 font-medium">Other Adjustments / Penalties</td>
+              <td class="py-2.5 text-right font-bold text-slate-900"><span class="currency-symbol">₹</span><span id="receipt-other-amount">0</span></td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr class="border-t-2 border-slate-900 text-slate-900">
+              <td class="py-3 font-bold text-sm">Total Payable</td>
+              <td class="py-3 text-right font-black text-base"><span class="currency-symbol">₹</span><span id="receipt-total-due">11,620</span></td>
+            </tr>
+            <tr class="text-emerald-700 font-semibold">
+              <td class="py-1">Amount Paid (<span id="receipt-payment-mode">UPI</span>)</td>
+              <td class="py-1 text-right"><span class="currency-symbol">₹</span><span id="receipt-paid-amount">11,620</span></td>
+            </tr>
+            <tr class="text-rose-600 font-semibold">
+              <td class="py-1">Balance Due</td>
+              <td class="py-1 text-right"><span class="currency-symbol">₹</span><span id="receipt-balance-amount">0</span></td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <!-- Footer Signatures -->
+        <div class="pt-8 flex justify-between items-end text-xs text-slate-400">
+          <div>
+            <div class="w-32 border-b border-dashed border-slate-300 mb-1"></div>
+            <span>Tenant Signature</span>
+          </div>
+          <div class="text-right">
+            <div class="w-32 border-b border-dashed border-slate-300 mb-1 ml-auto"></div>
+            <span>Owner / Manager Signature</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: VIEW GOVERNMENT ID PROOF (FRONT & BACK AADHAAR INSPECTION) -->
+  <div id="modal-view-id" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 max-h-[94vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </span>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Aadhaar Card & Identity Document Inspection</h3>
+            <p class="text-[11px] text-slate-500">Official resident identity document with Front & Back verification</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-view-id')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 mt-4 text-xs">
+        <input type="hidden" id="view-id-tenant-id">
+
+        <!-- ID Header Box -->
+        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 flex items-center justify-between">
+          <div>
+            <span class="text-[10px] text-slate-400 font-bold uppercase block">Tenant / Room</span>
+            <span id="view-id-tenant-name" class="font-bold text-slate-900 text-sm">Aarav Sharma</span>
+            <span id="view-id-tenant-room" class="text-slate-500 block text-[11px] mt-0.5">Room 101</span>
+          </div>
+          <div class="text-right">
+            <span class="text-[10px] text-slate-400 font-bold uppercase block">Verification Status</span>
+            <span id="view-id-status-badge" class="inline-block mt-0.5 px-2.5 py-0.5 rounded-full text-xs font-bold badge-verified">Verified</span>
+          </div>
+        </div>
+
+        <!-- ID Card Details -->
+        <div class="p-3 bg-blue-50/70 rounded-xl border border-blue-100 flex items-center justify-between">
+          <div>
+            <span class="text-[10px] text-blue-700 uppercase font-bold block" id="view-id-type-title">12-Digit Aadhaar Card Number</span>
+            <span id="view-id-doc-number" class="font-mono font-bold text-blue-950 text-sm tracking-wider">7829 4501 9234</span>
+          </div>
+          <button onclick="navigator.clipboard.writeText(document.getElementById('view-id-doc-number').textContent); showToast('Copied Aadhaar number!');" class="p-1.5 bg-white text-blue-700 hover:bg-blue-50 border border-blue-200 rounded-lg">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- Document Scan / Photo Display (Side-by-Side Front & Back) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- Front Side -->
+          <div class="space-y-1.5">
+            <span class="font-bold text-slate-800 block text-[11px]">1. Front Side (Photo & Aadhaar #):</span>
+            <div class="bg-slate-100 rounded-2xl p-2 border border-slate-200 flex items-center justify-center min-h-[190px]">
+              <img id="view-id-front-img" src="" alt="Aadhaar Front Scan" class="screenshot-preview shadow-sm max-h-[220px] w-auto">
+              <div id="view-id-no-front" class="hidden text-center py-6 text-slate-400">
+                <i data-lucide="file-question" class="w-8 h-8 mx-auto text-slate-300 mb-1"></i>
+                <p>No Front photo uploaded</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Back Side -->
+          <div class="space-y-1.5">
+            <span class="font-bold text-slate-800 block text-[11px]">2. Back Side (Address & Barcode):</span>
+            <div class="bg-slate-100 rounded-2xl p-2 border border-slate-200 flex items-center justify-center min-h-[190px]">
+              <img id="view-id-back-img" src="" alt="Aadhaar Back Scan" class="screenshot-preview shadow-sm max-h-[220px] w-auto">
+              <div id="view-id-no-back" class="hidden text-center py-6 text-slate-400">
+                <i data-lucide="file-question" class="w-8 h-8 mx-auto text-slate-300 mb-1"></i>
+                <p>No Back photo uploaded</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Verification Toggle for Owner -->
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+          <button id="view-id-toggle-btn" onclick="toggleTenantIdVerification()" class="px-4 py-2 font-bold text-xs rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-1.5">
+            <i data-lucide="check-circle" class="w-4 h-4"></i> Mark as Verified
+          </button>
+          <button onclick="closeModal('modal-view-id')" class="px-4 py-2 font-medium text-slate-500 hover:bg-slate-100 rounded-lg">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TENANT-WISE PDF EXPORT DOSSIER (WITH TENANT SELECTOR FILTER) -->
+  <div id="modal-tenant-dossier" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[94vh] overflow-y-auto">
+      
+      <!-- Top Dossier Header with Tenant Filter Dropdown -->
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-slate-100 no-print">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Tenant Master Record & Statement Dossier</h3>
+            <p class="text-[11px] text-slate-500">Official complete archive exportable to PDF</p>
+          </div>
+        </div>
+
+        <!-- Filter for which Tenant to Export -->
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div class="flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 rounded-xl px-2.5 py-1">
+            <span class="text-[11px] font-bold text-indigo-900">Select Tenant:</span>
+            <select id="dossier-tenant-filter" onchange="switchDossierTenant(this.value)" class="text-xs bg-transparent border-0 font-bold text-indigo-950 focus:ring-0 focus:outline-none">
+              <!-- Dynamically populated with all tenants -->
+            </select>
+          </div>
+
+          <button onclick="renderAllTenantsConsolidatedDossier()" title="Export Consolidated All-Tenants Ledger" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 flex items-center gap-1 transition">
+            <i data-lucide="layers" class="w-3.5 h-3.5 text-slate-600"></i> All Tenants Summary
+          </button>
+
+          <button onclick="printTenantDossier()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="printer" class="w-4 h-4"></i> Print / Save PDF
+          </button>
+          
+          <button onclick="closeModal('modal-tenant-dossier')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable Tenant Dossier Container -->
+      <div id="printable-tenant-dossier" class="pt-4 space-y-6 text-slate-800">
+        <!-- Letterhead Header -->
+        <div class="flex justify-between items-start border-b-2 border-slate-900 pb-4">
+          <div>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight" id="dossier-prop-name">Silver Oak Residency</h1>
+            <p class="text-xs text-slate-600 font-medium" id="dossier-prop-owner">Property Manager: +91 98765 43210</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">RESIDENT MASTER DOSSIER & FINANCIAL AUDIT STATEMENT</p>
+          </div>
+          <div class="text-right">
+            <span class="font-mono text-xs font-bold text-indigo-700 block" id="dossier-ref-no">REF: DOS-T1-2026</span>
+            <span class="text-[11px] text-slate-500 block">Generated: <span id="dossier-gen-date">28 Nov 2026</span></span>
+            <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase border" id="dossier-status-pill">Active</span>
+          </div>
+        </div>
+
+        <!-- Section 1: Tenant Profile & Govt ID Proof -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs">
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Resident Details</span>
+            <div class="font-bold text-slate-900 text-sm mt-0.5" id="dossier-tenant-name">Aarav Sharma</div>
+            <div class="text-slate-600 mt-0.5" id="dossier-tenant-phone">+91 98201 12345</div>
+            <div class="text-slate-500 text-[11px]" id="dossier-tenant-email">aarav.sharma@example.com</div>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Room & Tenancy Dates</span>
+            <div class="font-bold text-slate-900 text-sm mt-0.5" id="dossier-room">Room 101</div>
+            <div class="text-slate-600 mt-0.5">Move-In: <span class="font-semibold" id="dossier-movein">2026-01-15</span></div>
+            <div class="text-slate-600">Next Rent Cycle: <span class="font-semibold" id="dossier-next-due">2026-12-05</span></div>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Aadhaar Card Record</span>
+            <div class="font-bold text-indigo-900 mt-0.5" id="dossier-id-type">Aadhaar Card</div>
+            <div class="font-mono text-xs text-slate-700 font-bold" id="dossier-id-number">7829 4501 9234</div>
+            <span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold badge-verified" id="dossier-id-verified">Verified</span>
+          </div>
+        </div>
+
+        <!-- Aadhaar Card Front & Back Scans in Dossier -->
+        <div id="dossier-id-image-container" class="border border-slate-200 rounded-xl p-3 bg-white space-y-2">
+          <span class="text-[11px] font-bold text-slate-700 block">Registered Government ID Scans (Front & Back):</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="dossier-scans-grid">
+            <div>
+              <span class="text-[10px] text-slate-400 font-semibold block mb-1">Aadhaar Card Front:</span>
+              <img id="dossier-id-front-image" src="" alt="Aadhaar Front" class="max-h-40 w-auto object-contain rounded border border-slate-100">
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-400 font-semibold block mb-1">Aadhaar Card Back:</span>
+              <img id="dossier-id-back-image" src="" alt="Aadhaar Back" class="max-h-40 w-auto object-contain rounded border border-slate-100">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Financial Terms & Totals Summary -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs">
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <span class="text-[10px] text-slate-400 font-bold uppercase block">Monthly Base Rent</span>
+            <span class="font-extrabold text-slate-900 text-sm" id="dossier-rent-rate">₹12,000</span>
+          </div>
+          <div class="p-3 bg-blue-50/70 rounded-xl border border-blue-100">
+            <span class="text-[10px] text-blue-700 font-bold uppercase block">Water & Maintenance</span>
+            <span class="font-extrabold text-blue-900 text-sm" id="dossier-maint-rate">₹500</span>
+          </div>
+          <div class="p-3 bg-emerald-50/70 rounded-xl border border-emerald-100">
+            <span class="text-[10px] text-emerald-700 font-bold uppercase block">Security Deposit Held</span>
+            <span class="font-extrabold text-emerald-900 text-sm" id="dossier-deposit-held">₹24,000</span>
+          </div>
+          <div class="p-3 bg-amber-50/70 rounded-xl border border-amber-100">
+            <span class="text-[10px] text-amber-700 font-bold uppercase block">Sub-Meter Serial</span>
+            <span class="font-mono font-bold text-amber-900 text-sm" id="dossier-meter-no">MTR-101-A</span>
+          </div>
+        </div>
+
+        <!-- Section 3: Invoices & Payment Ledger Table -->
+        <div>
+          <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">1. Rent & Utility Invoices History</h3>
+          <table class="w-full text-left text-xs border border-slate-200 rounded-xl overflow-hidden">
+            <thead class="bg-slate-100 text-slate-600 font-semibold border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">Month</th>
+                <th class="py-2.5 px-3">Rent</th>
+                <th class="py-2.5 px-3">Power</th>
+                <th class="py-2.5 px-3">Maint.</th>
+                <th class="py-2.5 px-3">Total Due</th>
+                <th class="py-2.5 px-3">Paid</th>
+                <th class="py-2.5 px-3">Balance</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3">Payment Ref</th>
+              </tr>
+            </thead>
+            <tbody id="dossier-invoices-tbody" class="divide-y divide-slate-100">
+              <!-- Dynamically populated -->
+            </tbody>
+            <tfoot class="bg-slate-50 font-bold text-slate-900 border-t-2 border-slate-300" id="dossier-invoices-tfoot">
+              <!-- Totals row -->
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- Section 4: Electricity Sub-Meter Consumption History -->
+        <div>
+          <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">2. Electricity Sub-Meter Consumption Logs</h3>
+          <table class="w-full text-left text-xs border border-slate-200 rounded-xl overflow-hidden">
+            <thead class="bg-slate-100 text-slate-600 font-semibold border-b border-slate-200">
+              <tr>
+                <th class="py-2 px-3">Billing Month</th>
+                <th class="py-2 px-3">Reading Date</th>
+                <th class="py-2 px-3">Prev Reading</th>
+                <th class="py-2 px-3">Curr Reading</th>
+                <th class="py-2 px-3">Net Units (kWh)</th>
+                <th class="py-2 px-3">Rate/Unit</th>
+                <th class="py-2 px-3">Total Power Bill</th>
+                <th class="py-2 px-3">Status</th>
+              </tr>
+            </thead>
+            <tbody id="dossier-electricity-tbody" class="divide-y divide-slate-100">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Section 5: Move-Out Clearance Record (if vacated) -->
+        <div id="dossier-clearance-section" class="hidden p-4 bg-slate-50 rounded-2xl border border-slate-300 text-xs space-y-2">
+          <h3 class="font-bold text-slate-900 uppercase text-xs">3. Move-Out Final Clearance & Security Deposit Settlement</h3>
+          <div id="dossier-clearance-content">
+            <!-- Dynamically populated if tenant has vacated -->
+          </div>
+        </div>
+
+        <!-- Signatures Block -->
+        <div class="pt-8 flex justify-between items-end text-xs text-slate-500">
+          <div>
+            <div class="w-40 border-b border-dashed border-slate-400 mb-1"></div>
+            <span>Tenant Signature & Acknowledgment</span>
+          </div>
+          <div class="text-right">
+            <div class="w-40 border-b border-dashed border-slate-400 mb-1 ml-auto"></div>
+            <span>Property Owner / Manager Seal & Signature</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FINAL CLEARANCE & MOVE-OUT SETTLEMENT -->
+  <div id="modal-final-clearance" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">
+            <i data-lucide="log-out" class="w-5 h-5"></i>
+          </span>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Tenant Move-Out Final Clearance</h3>
+            <p class="text-[11px] text-slate-500">Final meter reading, pending dues audit & security deposit settlement</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-final-clearance')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-final-clearance" onsubmit="handleConfirmFinalClearance(event)" class="space-y-4 mt-4 text-xs">
+        <input type="hidden" id="fc-tenant-id">
+
+        <!-- Tenant Header Summary -->
+        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between">
+          <div>
+            <span class="text-[10px] text-slate-400 font-bold uppercase block">Vacating Tenant</span>
+            <span id="fc-tenant-name" class="font-bold text-slate-900 text-sm">Aarav Sharma</span>
+            <span id="fc-tenant-room" class="text-slate-500 block text-[11px] mt-0.5">Room 101</span>
+          </div>
+          <div class="text-right">
+            <span class="text-[10px] text-slate-400 font-bold uppercase block">Security Deposit Held</span>
+            <span id="fc-deposit-amount" class="font-black text-emerald-700 text-base">₹24,000</span>
+          </div>
+        </div>
+
+        <!-- 1. Vacating Date -->
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Move-Out / Vacating Date *</label>
+          <input type="date" id="fc-vacate-date" required class="w-full border border-slate-200 rounded-lg p-2.5 text-xs focus:ring-1 focus:ring-brand-500 focus:outline-none bg-white">
+        </div>
+
+        <!-- 2. Final Electricity Meter Reading -->
+        <div class="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-amber-900 flex items-center gap-1.5">
+              <i data-lucide="zap" class="w-4 h-4 text-amber-600"></i> Final Sub-Meter Reading
+            </span>
+            <span id="fc-meter-serial" class="font-mono text-[11px] text-amber-800">Meter: MTR-101-A</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[10px] text-amber-800 font-medium mb-1">Previous Billed Reading</label>
+              <input type="number" id="fc-prev-reading" readonly class="w-full border border-amber-200 rounded-lg p-2 text-xs bg-white text-slate-700 font-mono">
+            </div>
+            <div>
+              <label class="block text-[10px] text-amber-800 font-bold mb-1">Final Vacating Reading *</label>
+              <input type="number" id="fc-final-reading" required min="0" oninput="calculateClearanceSettlement()" class="w-full border border-amber-300 rounded-lg p-2 text-xs bg-white text-slate-900 font-mono focus:ring-1 focus:ring-amber-500">
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] text-amber-900 pt-1">
+            <span>Final Consumed Units: <strong id="fc-final-units">0</strong> kWh</span>
+            <span>Final Power Bill: <strong id="fc-final-power-cost" class="text-amber-800 font-bold">₹0</strong></span>
+          </div>
+        </div>
+
+        <!-- 3. Outstanding Unpaid Invoices Audit -->
+        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
+          <div>
+            <span class="font-bold text-slate-800 block">Pending Past Invoices:</span>
+            <span class="text-[11px] text-slate-500" id="fc-unpaid-invoices-count">0 unpaid past bills</span>
+          </div>
+          <span class="font-bold text-rose-600 text-sm" id="fc-unpaid-invoices-total">₹0</span>
+        </div>
+
+        <!-- 4. Deductions from Security Deposit -->
+        <div class="space-y-2.5">
+          <span class="font-bold text-slate-800 block">Move-Out Deductions:</span>
+          
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Room Repair / Damage Charges (<span class="currency-symbol">₹</span>)</label>
+              <input type="number" id="fc-repair-amount" min="0" value="0" oninput="calculateClearanceSettlement()" class="w-full border border-slate-200 rounded-lg p-2 text-xs">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Repair Description</label>
+              <input type="text" id="fc-repair-notes" placeholder="e.g. Wall painting, switchboard" class="w-full border border-slate-200 rounded-lg p-2 text-xs">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Cleaning & Maintenance (<span class="currency-symbol">₹</span>)</label>
+              <input type="number" id="fc-cleaning-amount" min="0" value="0" oninput="calculateClearanceSettlement()" class="w-full border border-slate-200 rounded-lg p-2 text-xs">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Cleaning Description</label>
+              <input type="text" id="fc-cleaning-notes" placeholder="e.g. Deep cleaning of room & toilet" class="w-full border border-slate-200 rounded-lg p-2 text-xs">
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Net Settlement Banner -->
+        <div id="fc-settlement-banner" class="p-4 rounded-2xl border text-center transition">
+          <span class="text-[10px] font-bold uppercase tracking-wider block" id="fc-settlement-label">Net Settlement Amount</span>
+          <div class="text-2xl font-black mt-0.5" id="fc-settlement-value">₹24,000</div>
+          <p class="text-[11px] mt-0.5" id="fc-settlement-sub">Deposit (₹24,000) - Total Deductions (₹0)</p>
+        </div>
+
+        <!-- 6. Refund Mode & Handover Checklist -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-700 mb-1">Settlement Payment Mode</label>
+            <select id="fc-refund-mode" class="w-full border border-slate-200 rounded-lg p-2 text-xs">
+              <option value="UPI / Bank Transfer">UPI / Bank Transfer</option>
+              <option value="Cash">Cash Handover</option>
+              <option value="Cheque">Bank Cheque</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-700 mb-1">Refund Ref / UTR #</label>
+            <input type="text" id="fc-refund-ref" placeholder="e.g. REF-99018241" class="w-full border border-slate-200 rounded-lg p-2 text-xs font-mono">
+          </div>
+        </div>
+
+        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+          <span class="font-bold text-slate-800 text-[11px] block">Premises Handover Sign-Off Checklist:</span>
+          <label class="flex items-center gap-2 text-slate-700 cursor-pointer">
+            <input type="checkbox" id="fc-check-keys" required checked class="rounded text-brand-600">
+            <span>All room keys (Main door & cupboards) handed back to owner</span>
+          </label>
+          <label class="flex items-center gap-2 text-slate-700 cursor-pointer">
+            <input type="checkbox" id="fc-check-inspection" required checked class="rounded text-brand-600">
+            <span>Physical room inspection completed with no remaining disputes</span>
+          </label>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-final-clearance')" class="px-4 py-2 font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-md shadow-rose-600/20 transition flex items-center gap-1.5">
+            <i data-lucide="check-circle" class="w-4 h-4"></i> Complete Final Clearance & Mark Vacated
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: OFFICIAL NO OBJECTION CERTIFICATE (NOC) & MOVE-OUT RECEIPT -->
+  <div id="modal-noc-receipt" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center pb-4 border-b border-slate-100 no-print">
+        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Move-Out Clearance Certificate</span>
+        <div class="flex items-center gap-2">
+          <button onclick="window.print()" class="px-3.5 py-1.5 bg-brand-600 text-white rounded-lg text-xs font-bold hover:bg-brand-700 flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print / Save NOC (PDF)
+          </button>
+          <button onclick="closeModal('modal-noc-receipt')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable Area for NOC Certificate -->
+      <div id="printable-noc-receipt" class="pt-4 space-y-5 text-slate-800">
+        <!-- Certificate Header -->
+        <div class="text-center border-b-2 border-slate-900 pb-4">
+          <h2 id="noc-prop-name" class="text-xl font-black text-slate-900 uppercase tracking-tight">Silver Oak Residency</h2>
+          <p id="noc-prop-phone" class="text-xs text-slate-500">Phone: +91 98765 43210</p>
+          <div class="inline-block mt-2 px-4 py-1 rounded-full bg-slate-900 text-white font-extrabold text-xs uppercase tracking-widest">
+            TENANCY CLEARANCE & NO OBJECTION CERTIFICATE (NOC)
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1 font-mono">Certificate #<span id="noc-cert-no">NOC-202611-101</span> • Date: <span id="noc-cert-date">28 Nov 2026</span></p>
+        </div>
+
+        <!-- Certification Paragraph -->
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs leading-relaxed">
+          <p class="text-slate-800">
+            This is to certify that <strong><span id="noc-tenant-name">Aarav Sharma</span></strong>, who occupied premises 
+            <strong><span id="noc-room-no">Room 101</span></strong> from <strong><span id="noc-movein-date">2026-01-15</span></strong> to 
+            <strong><span id="noc-vacate-date">2026-11-28</span></strong>, has officially vacated the premises and handed over full physical possession of the property.
+          </p>
+          <p class="text-slate-600 mt-2">
+            All electric meter readings, room inspections, and final accounts have been audited and mutually settled in full. Neither party has any outstanding claims or dues against each other.
+          </p>
+        </div>
+
+        <!-- Itemized Settlement Statement Table -->
+        <table class="w-full text-xs border border-slate-200 rounded-xl overflow-hidden">
+          <thead class="bg-slate-100 font-semibold text-slate-700">
+            <tr>
+              <th class="py-2 px-3 text-left">Settlement Component</th>
+              <th class="py-2 px-3 text-right">Credit (₹)</th>
+              <th class="py-2 px-3 text-right">Debit (₹)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr>
+              <td class="py-2 px-3 font-medium">Initial Security Deposit Refundable</td>
+              <td class="py-2 px-3 text-right font-bold text-emerald-700" id="noc-deposit-val">₹24,000</td>
+              <td class="py-2 px-3 text-right text-slate-400">-</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-medium">Less: Unpaid Past Rent & Utility Invoices</td>
+              <td class="py-2 px-3 text-right text-slate-400">-</td>
+              <td class="py-2 px-3 text-right font-semibold text-rose-600" id="noc-unpaid-val">₹0</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-medium">Less: Final Electricity Meter Bill (<span id="noc-meter-units">0</span> kWh)</td>
+              <td class="py-2 px-3 text-right text-slate-400">-</td>
+              <td class="py-2 px-3 text-right font-semibold text-rose-600" id="noc-final-power-val">₹0</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-medium">Less: Repairs & Damage Deductions</td>
+              <td class="py-2 px-3 text-right text-slate-400">-</td>
+              <td class="py-2 px-3 text-right font-semibold text-rose-600" id="noc-repairs-val">₹0</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-medium">Less: Deep Cleaning & Painting Charges</td>
+              <td class="py-2 px-3 text-right text-slate-400">-</td>
+              <td class="py-2 px-3 text-right font-semibold text-rose-600" id="noc-cleaning-val">₹0</td>
+            </tr>
+          </tbody>
+          <tfoot class="bg-slate-50 font-bold border-t-2 border-slate-900">
+            <tr>
+              <td class="py-2.5 px-3 text-sm">Net Refund Settled to Tenant</td>
+              <td colspan="2" class="py-2.5 px-3 text-right text-base font-black text-emerald-700" id="noc-net-settled">₹24,000</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <!-- Handover Confirmation Box -->
+        <div class="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-100 flex items-center justify-between">
+          <span>Settlement Mode: <strong id="noc-refund-mode">UPI / Bank Transfer</strong></span>
+          <span>Transaction Ref: <strong id="noc-refund-ref" class="font-mono">REF-99018241</strong></span>
+          <span class="text-emerald-700 font-bold">✓ Keys Handed Over</span>
+        </div>
+
+        <!-- Dual Signature Blocks -->
+        <div class="pt-8 flex justify-between items-end text-xs text-slate-500">
+          <div>
+            <div class="w-36 border-b border-dashed border-slate-400 mb-1"></div>
+            <span>Vacating Tenant Signature</span>
+          </div>
+          <div class="text-right">
+            <div class="w-36 border-b border-dashed border-slate-400 mb-1 ml-auto"></div>
+            <span>Property Owner / Landlord Signature</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS & BACKUP -->
+  <div id="modal-settings" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="sliders" class="w-5 h-5 text-brand-600"></i> Settings & Preferences
+        </h3>
+        <button onclick="closeModal('modal-settings')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 mt-4 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Property / Building Name</label>
+          <input type="text" id="setting-property-name" class="w-full border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Owner Contact Phone (For Invoices & Reminders)</label>
+          <input type="text" id="setting-owner-phone" class="w-full border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Currency Symbol</label>
+            <input type="text" id="setting-currency" value="₹" class="w-full border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Default Electricity Rate / Unit</label>
+            <input type="number" id="setting-default-rate" step="0.1" value="8.0" class="w-full border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          </div>
+        </div>
+        <!-- Default Maintenance Fee -->
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Default Monthly Maintenance / Water Motor Fee (<span class="currency-symbol">₹</span>)</label>
+          <input type="number" id="setting-default-maintenance" min="0" value="500" class="w-full border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none">
+          <span class="text-[10px] text-slate-400 block mt-0.5">Applied to all tenants (covers water pump, common area cleaning & amenities)</span>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Owner Master Passcode / PIN</label>
+          <input type="password" id="setting-owner-pin" autocomplete="off" placeholder="Enter owner PIN" class="w-full border border-slate-200 rounded-lg p-2.5 focus:ring-1 focus:ring-brand-500 focus:outline-none font-mono">
+        </div>
+
+        <!-- Data Backup & Reset Actions -->
+        <div class="pt-3 border-t border-slate-100 space-y-2">
+          <span class="font-bold text-slate-700 block">Data Backup & Export:</span>
+          <div class="flex gap-2">
+            <button onclick="exportDataJSON()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700 rounded-lg flex items-center justify-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Backup (JSON)
+            </button>
+            <label class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import JSON
+              <input type="file" accept=".json" onchange="importDataJSON(event)" class="hidden">
+            </label>
+          </div>
+          <button onclick="resetToSampleData()" class="w-full py-2 bg-rose-50 hover:bg-rose-100 font-semibold text-rose-700 rounded-lg text-[11px] transition">
+            Reset to Sample Demo Data
+          </button>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-4 mt-4 border-t border-slate-100">
+        <button type="button" onclick="closeModal('modal-settings')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Close</button>
+        <button type="button" onclick="saveSettings()" class="px-4 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="app.js"></script>
+
+  <!-- MODAL: OPEN ON MOBILE & GO LIVE -->
+  <div id="modal-mobile-access" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[94vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+            <i data-lucide="smartphone" class="w-5 h-5"></i>
+          </span>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Open Website on Mobile Phone</h3>
+            <p class="text-[11px] text-slate-500">Scan QR or use live address to access from your smartphone</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-mobile-access')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 mt-4 text-xs">
+        <!-- Tab 1: Same Wi-Fi Network Access -->
+        <div class="bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-emerald-950 flex items-center gap-1.5">
+              <i data-lucide="wifi" class="w-4 h-4 text-emerald-600"></i> Method 1: Same Wi-Fi Network (Instant)
+            </span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-800 text-[10px] font-bold">Connected</span>
+          </div>
+          <p class="text-emerald-800 text-[11px]">Make sure your phone is connected to the same Wi-Fi router as this computer, then scan the QR code or type the address below:</p>
+
+          <div class="flex flex-col sm:flex-row items-center gap-4 bg-white p-3 rounded-xl border border-emerald-100">
+            <div id="mobile-qr-box" class="w-32 h-32 flex items-center justify-center border border-slate-200 rounded-lg p-1 bg-white shrink-0">
+              <!-- Dynamically populated Wi-Fi URL QR Code -->
+            </div>
+            <div class="space-y-2 flex-1 w-full text-center sm:text-left">
+              <span class="text-[10px] text-slate-400 uppercase font-bold block">Mobile Phone Web Address:</span>
+              <div class="p-2 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between">
+                <code id="mobile-wifi-url" class="font-mono text-emerald-700 font-bold text-xs select-all">http://192.168.1.12:8080</code>
+                <button onclick="copyMobileUrl()" class="p-1 text-slate-500 hover:text-emerald-700 hover:bg-white rounded transition" title="Copy Address">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <p class="text-[10px] text-slate-400">Open Chrome or Safari on your phone, paste this address, and press Go.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Over Internet / 4G / 5G -->
+        <div class="bg-indigo-50/60 p-4 rounded-2xl border border-indigo-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-indigo-950 flex items-center gap-1.5">
+              <i data-lucide="globe" class="w-4 h-4 text-indigo-600"></i> Method 2: Live on Public Internet (4G / 5G / Anywhere)
+            </span>
+            <span class="px-2 py-0.5 rounded-full bg-indigo-200 text-indigo-800 text-[10px] font-bold">Public URL</span>
+          </div>
+          <p class="text-indigo-800 text-[11px]">To let tenants open the website on their mobile phones when they are outside on mobile data (4G/5G):</p>
+          <div class="bg-white p-3 rounded-xl border border-indigo-100 space-y-2">
+            <div class="flex items-start gap-2">
+              <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">1</span>
+              <div>
+                <strong class="text-slate-900 block">1-Click Live Tunnel (from your PC):</strong>
+                <span class="text-slate-600 text-[11px]">Double-click <code class="font-mono bg-slate-100 px-1 py-0.5 rounded text-indigo-600">start-live-internet.bat</code> in the project folder. It will generate a public HTTPS URL (e.g. <code class="font-mono text-slate-700">https://xyz.loca.lt</code>) that works on any phone anywhere!</span>
+              </div>
+            </div>
+            <div class="flex items-start gap-2 pt-2 border-t border-slate-100">
+              <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">2</span>
+              <div>
+                <strong class="text-slate-900 block">Permanent Free 24/7 Hosting (Render or Vercel):</strong>
+                <span class="text-slate-600 text-[11px]">Deploy to <strong class="text-indigo-900">Vercel</strong> or <strong class="text-indigo-900">Render</strong> for a permanent live web link (e.g. <code class="font-mono text-slate-700">https://tenantpulse.vercel.app</code>) that stays online 24/7 even when your PC is turned off.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sync Status Banner -->
+        <div class="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-600">
+          <i data-lucide="refresh-cw" class="w-4 h-4 text-emerald-600"></i>
+          <span class="text-[11px]"><strong>Real-time Sync Active:</strong> Any payment proof or tenant registered from a mobile phone automatically appears on your desktop dashboard in real time!</span>
+        </div>
+
+        <div class="flex justify-end pt-2">
+          <button onclick="closeModal('modal-mobile-access')" class="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
