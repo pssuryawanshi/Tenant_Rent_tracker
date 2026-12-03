@@ -1,0 +1,7 @@
+# Vercel ignore file
+# These are local-only files and must NOT be deployed to Vercel
+
+server.js
+start-server.bat
+start-live-internet.bat
+database.json
