@@ -402,7 +402,7 @@ function loadData() {
     const rawElectricity = localStorage.getItem(STORAGE_KEYS.ELECTRICITY);
     const rawRent = localStorage.getItem(STORAGE_KEYS.RENT);
     const rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-    const rawAuth = localStorage.getItem(STORAGE_KEYS.AUTH);
+    const rawAuth = sessionStorage.getItem(STORAGE_KEYS.AUTH);
 
     state.tenants = rawTenants ? JSON.parse(rawTenants) : SAMPLE_TENANTS;
     state.electricity = rawElectricity ? JSON.parse(rawElectricity) : SAMPLE_ELECTRICITY;
@@ -654,7 +654,7 @@ function saveData(shouldPushToServer = true) {
     localStorage.setItem(STORAGE_KEYS.ELECTRICITY, JSON.stringify(state.electricity));
     localStorage.setItem(STORAGE_KEYS.RENT, JSON.stringify(state.rent));
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
-    localStorage.setItem(STORAGE_KEYS.AUTH, JSON.stringify(state.currentUser));
+    sessionStorage.setItem(STORAGE_KEYS.AUTH, JSON.stringify(state.currentUser));
     if (shouldPushToServer) {
       pushStateToServer();
     }
@@ -4083,7 +4083,7 @@ function resetToSampleData() {
     localStorage.removeItem(STORAGE_KEYS.ELECTRICITY);
     localStorage.removeItem(STORAGE_KEYS.RENT);
     localStorage.removeItem(STORAGE_KEYS.SETTINGS);
-    localStorage.removeItem(STORAGE_KEYS.AUTH);
+    sessionStorage.removeItem(STORAGE_KEYS.AUTH);
     loadData();
     applyRoleView();
     renderAll();
