@@ -390,11 +390,74 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Auto-sync every 5 seconds and when returning to the tab/app
   setInterval(() => syncWithServer(true), 5000);
-  window.addEventListener('focus', () => syncWithServer(true));
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) syncWithServer(true);
+  window.addEventListener('focus', () => {
+    syncWithServer(true);
+    checkInactivity();
   });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      syncWithServer(true);
+      checkInactivity();
+    }
+  });
+
+  // Inactivity & background auto-logoff listeners (2 min limit, 15s warning)
+  setupInactivityMonitor();
 });
+
+const INACTIVITY_LIMIT_MS = 120 * 1000; // 2 minutes
+const INACTIVITY_WARNING_MS = 15 * 1000; // 15 seconds warning
+let lastActivityAt = Date.now();
+let inactivityIntervalId = null;
+
+function setupInactivityMonitor() {
+  const activityEvents = ['mousedown', 'keydown', 'touchstart', 'scroll', 'input'];
+  activityEvents.forEach(evt => {
+    document.addEventListener(evt, () => {
+      if (!state.currentUser || !state.currentUser.authenticated) return;
+      const warnModal = document.getElementById('modal-inactivity-warning');
+      if (warnModal && !warnModal.classList.contains('hidden')) {
+        // Keep warning visible until user clicks "Stay Logged In" or "Log Off Now"
+        return;
+      }
+      lastActivityAt = Date.now();
+    }, { passive: true });
+  });
+
+  if (inactivityIntervalId) clearInterval(inactivityIntervalId);
+  inactivityIntervalId = setInterval(checkInactivity, 1000);
+}
+
+function stayLoggedIn() {
+  lastActivityAt = Date.now();
+  closeModal('modal-inactivity-warning');
+  showToast("Session extended.", "success");
+}
+
+function checkInactivity() {
+  if (!state.currentUser || !state.currentUser.authenticated) {
+    closeModal('modal-inactivity-warning');
+    return;
+  }
+
+  const elapsed = Date.now() - lastActivityAt;
+  if (elapsed >= INACTIVITY_LIMIT_MS) {
+    closeModal('modal-inactivity-warning');
+    handleLogout(true);
+    return;
+  }
+
+  if (elapsed >= INACTIVITY_LIMIT_MS - INACTIVITY_WARNING_MS) {
+    const remainingSec = Math.max(1, Math.ceil((INACTIVITY_LIMIT_MS - elapsed) / 1000));
+    const secEl = document.getElementById('inactivity-countdown-sec');
+    if (secEl) secEl.textContent = remainingSec;
+
+    const warnModal = document.getElementById('modal-inactivity-warning');
+    if (warnModal && warnModal.classList.contains('hidden')) {
+      openModal('modal-inactivity-warning');
+    }
+  }
+}
 
 function loadData() {
   try {
@@ -402,8 +465,6 @@ function loadData() {
     const rawElectricity = localStorage.getItem(STORAGE_KEYS.ELECTRICITY);
     const rawRent = localStorage.getItem(STORAGE_KEYS.RENT);
     const rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-    const rawAuth = sessionStorage.getItem(STORAGE_KEYS.AUTH);
-
     state.tenants = rawTenants ? JSON.parse(rawTenants) : SAMPLE_TENANTS;
     state.electricity = rawElectricity ? JSON.parse(rawElectricity) : SAMPLE_ELECTRICITY;
     state.rent = rawRent ? JSON.parse(rawRent) : SAMPLE_RENT;
@@ -413,10 +474,9 @@ function loadData() {
       state.settings.propertyName = "Suryawanshi Nivas";
     }
 
-    const parsedAuth = rawAuth ? JSON.parse(rawAuth) : null;
-    state.currentUser = (parsedAuth && parsedAuth.authenticated)
-      ? parsedAuth
-      : { authenticated: false, role: null, tenantId: null };
+    // Always require fresh login on page load / refresh
+    sessionStorage.removeItem(STORAGE_KEYS.AUTH);
+    state.currentUser = { authenticated: false, role: null, tenantId: null };
 
     state.tenants.forEach(t => {
       if (t.maintenanceFee === undefined) {
@@ -446,17 +506,32 @@ function loadData() {
 }
 
 
-// --- MULTI-DEVICE SERVER SYNCHRONIZATION (MOBILE PHONE <-> PC) ---
+// --- MULTI-DEVICE SERVER & CLOUD SYNCHRONIZATION (MOBILE PHONE <-> PC) ---
+// Optional: Paste your Firebase Realtime Database .json URL here so all devices sync automatically without entering it in Settings
+const DEFAULT_CLOUD_SYNC_URL = "";
+
+function getCloudSyncUrl() {
+  return (state.settings && state.settings.cloudSyncUrl) || localStorage.getItem('tp_cloud_sync_url') || DEFAULT_CLOUD_SYNC_URL;
+}
+
+function isFirebaseRtdbUrl(url) {
+  return /firebaseio\.com|firebasedatabase\.app/i.test(url || '');
+}
 
 async function syncWithServer(silent = true) {
   if (window.location.protocol === 'file:') return false;
+  const cloudUrl = getCloudSyncUrl();
+  const endpoint = cloudUrl
+    ? `${cloudUrl}${cloudUrl.includes('?') ? '&' : '?'}t=${Date.now()}`
+    : `/api/data?t=${Date.now()}`;
+
   try {
-    const res = await fetch(`/api/data?t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(endpoint, { cache: 'no-store' });
     if (!res.ok) return false;
 
     const serverData = await res.json();
-    if (serverData && serverData.exists === false) {
-      // First run on server: upload initial seed data once
+    if (serverData === null || (serverData && serverData.exists === false)) {
+      // First run on server/cloud: upload initial data once
       pushStateToServer();
       return true;
     }
@@ -470,6 +545,9 @@ async function syncWithServer(silent = true) {
         state.electricity = serverData.electricity || [];
         state.rent = serverData.rent || [];
         if (serverData.settings) state.settings = serverData.settings;
+        if (cloudUrl && !state.settings.cloudSyncUrl) {
+          state.settings.cloudSyncUrl = cloudUrl;
+        }
         if (!state.settings.propertyName || state.settings.propertyName === "Silver Oak Residency") {
           state.settings.propertyName = "Suryawanshi Nivas";
         }
@@ -493,7 +571,7 @@ async function syncWithServer(silent = true) {
       }
     }
   } catch (err) {
-    // Offline mode / static hosting (e.g. Vercel without backend)
+    // Offline mode / static hosting without Cloud Sync URL
     if (!silent) console.log("Local sync note:", err.message);
   }
   return false;
@@ -505,15 +583,19 @@ async function manualSyncNow() {
   const synced = await syncWithServer(false);
   if (btn) btn.classList.remove('animate-pulse');
   if (synced) {
-    showToast("Synced latest data with server!", "success");
+    showToast("Synced latest data with cloud/server!", "success");
   } else {
-    showToast("Server sync unavailable (static hosting uses this device's storage). Use Settings → Export/Import JSON to transfer between devices.", "info");
+    showToast("Add a free Firebase Cloud Sync URL in Settings (⚙️) to sync Laptop & Phone on Vercel.", "info");
   }
 }
 
 function pushStateToServer() {
   if (window.location.protocol === 'file:') return;
   try {
+    const cloudUrl = getCloudSyncUrl();
+    const endpoint = cloudUrl || '/api/data';
+    const method = (cloudUrl && isFirebaseRtdbUrl(cloudUrl)) ? 'PUT' : 'POST';
+
     const nowIso = new Date().toISOString();
     lastServerSyncAt = nowIso;
     localStorage.setItem('tp_last_sync_v5', nowIso);
@@ -525,8 +607,8 @@ function pushStateToServer() {
       settings: state.settings,
       updatedAt: nowIso
     };
-    fetch('/api/data', {
-      method: 'POST',
+    fetch(endpoint, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     }).catch(e => console.warn("Background server push note:", e));
@@ -1139,17 +1221,23 @@ function wipeAllAuthFields() {
   });
 }
 
-function handleLogout() {
+function handleLogout(dueToInactivity = false) {
+  closeModal('modal-inactivity-warning');
   state.currentUser = {
     authenticated: false,
     role: null,
     tenantId: null
   };
+  sessionStorage.removeItem(STORAGE_KEYS.AUTH);
   wipeAllAuthFields();
-  saveData();
+  saveData(false);
   applyRoleView();
   renderAll();
-  showToast("Signed out. Please log in to view data.", "info");
+  if (dueToInactivity) {
+    showToast("Logged off automatically after 2 minutes of inactivity.", "warning");
+  } else {
+    showToast("Signed out. Please log in to view data.", "info");
+  }
 }
 
 // Fill registered residents into demo buttons (without prefilling their passwords)
@@ -1595,6 +1683,7 @@ function applyRoleView() {
   if (landingEl) landingEl.classList.add("hidden");
   if (headerEl) headerEl.classList.remove("hidden");
   if (mainEl) mainEl.classList.remove("hidden");
+  lastActivityAt = Date.now();
 
   const isOwner = state.currentUser.role === 'owner';
   const roleBadge = document.getElementById("role-indicator-badge");
@@ -4021,12 +4110,19 @@ function saveSettings() {
   const rate = Number(document.getElementById("setting-default-rate").value) || 8.5;
   const maint = Number(document.getElementById("setting-default-maintenance").value) || 500;
   const pin = document.getElementById("setting-owner-pin").value.trim();
+  const cloudUrl = (document.getElementById("setting-cloud-sync-url")?.value || "").trim();
 
-  state.settings.propertyName = propName || "Silver Oak Residency";
+  state.settings.propertyName = propName || "Suryawanshi Nivas";
   state.settings.ownerPhone = phone || "+91 98765 43210";
   state.settings.currency = curr || "₹";
   state.settings.defaultRate = rate;
   state.settings.defaultMaintenanceFee = maint;
+  state.settings.cloudSyncUrl = cloudUrl;
+  if (cloudUrl) {
+    localStorage.setItem('tp_cloud_sync_url', cloudUrl);
+  } else {
+    localStorage.removeItem('tp_cloud_sync_url');
+  }
   if (pin) {
     state.settings.ownerPin = pin;
   }
@@ -4296,12 +4392,14 @@ function openModal(modalId) {
   }
 
   if (modalId === 'modal-settings') {
-    document.getElementById("setting-property-name").value = state.settings.propertyName || "Silver Oak Residency";
+    document.getElementById("setting-property-name").value = state.settings.propertyName || "Suryawanshi Nivas";
     document.getElementById("setting-owner-phone").value = state.settings.ownerPhone || "+91 98765 43210";
     document.getElementById("setting-currency").value = state.settings.currency || "₹";
     document.getElementById("setting-default-rate").value = state.settings.defaultRate || 8.5;
     document.getElementById("setting-default-maintenance").value = state.settings.defaultMaintenanceFee || 500;
     document.getElementById("setting-owner-pin").value = "";
+    const cloudEl = document.getElementById("setting-cloud-sync-url");
+    if (cloudEl) cloudEl.value = getCloudSyncUrl();
   }
 
   modal.classList.remove('hidden');
